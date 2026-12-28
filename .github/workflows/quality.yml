@@ -23,6 +23,7 @@ jobs:
           cache: npm
       # The historical lockfile is not aligned with the manifest.
       - run: npm install --package-lock=false --no-audit --no-fund --prefer-offline
+      - run: npm ls --depth=0
       - run: npm run lint
       - run: npm test
       - run: npm run build
