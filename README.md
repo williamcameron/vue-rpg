@@ -3,7 +3,7 @@
 ## Project setup
 
 ```sh
-npm install
+npm install --package-lock=false
 ```
 
 ### Start the development server with hot reload
@@ -22,7 +22,16 @@ The production build is generated in `dist/` by default.
 
 ### Testing and linting
 
-The project does not currently define `test` or `lint` scripts in `package.json`. Run `npm run` to list the available scripts.
+Use Node.js 22. The historical lockfile is not aligned with the manifest; installation temporarily bypasses it until it can be regenerated and reviewed.
+
+```sh
+npm run lint
+npm run build
+npx playwright install chromium
+npm test
+```
+
+The browser smoke test serves the production build and verifies Home and About navigation. GitHub Actions runs these checks on pull requests and pushes to `master`.
 
 ### Customize configuration
 
