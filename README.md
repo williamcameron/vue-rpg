@@ -1,29 +1,29 @@
 # vue-rpg
 
 ## Project setup
-```
+
+```sh
 npm install
 ```
 
-### Compiles and hot-reloads for development
-```
+### Start the development server with hot reload
+
+```sh
 npm run serve
 ```
 
-### Compiles and minifies for production
-```
+### Build for production
+
+```sh
 npm run build
 ```
 
-### Run your tests
-```
-npm run test
-```
+The production build is generated in `dist/` by default.
 
-### Lints and fixes files
-```
-npm run lint
-```
+### Testing and linting
+
+The project does not currently define `test` or `lint` scripts in `package.json`. Run `npm run` to list the available scripts.
 
 ### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).
+
+See the [Vue CLI Configuration Reference](https://cli.vuejs.org/config/).
