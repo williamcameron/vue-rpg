@@ -3,7 +3,7 @@
 ## Project setup
 
 ```sh
-npm install --package-lock=false
+npm ci
 ```
 
 ### Start the development server with hot reload
@@ -22,7 +22,7 @@ The production build is generated in `dist/` by default.
 
 ### Testing and linting
 
-Use Node.js 22. The historical lockfile is not aligned with the manifest; installation temporarily bypasses it until it can be regenerated and reviewed.
+Use Node.js 22 to run these checks.
 
 ```sh
 npm run lint
