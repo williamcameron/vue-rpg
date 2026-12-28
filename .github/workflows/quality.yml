@@ -1,0 +1,27 @@
+name: Quality checks
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # The existing v1 lockfile predates the manifest. Resolve from the
+      # manifest until a refreshed lockfile can be generated and reviewed.
+      - run: npm install --package-lock=false --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund eslint@8.57.1 eslint-plugin-vue@9.33.0 @playwright/test@1.51.1
+      - run: npm run lint
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
