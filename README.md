@@ -3,7 +3,7 @@
 ## Project setup
 
 ```sh
-npm install
+npm install --package-lock=false
 ```
 
 ### Start the development server with hot reload
@@ -22,7 +22,15 @@ The production build is generated in `dist/` by default.
 
 ### Testing and linting
 
-The project does not currently define `test` or `lint` scripts in `package.json`. Run `npm run` to list the available scripts.
+Use Node.js 22. The historical lockfile is not aligned with the manifest; installation temporarily bypasses it until it can be regenerated and reviewed.
+
+```sh
+npm run lint
+npm test
+npm run build
+```
+
+Unit tests use Node.js's built-in test runner and require no browser. GitHub Actions runs lint, unit tests and the production build on pull requests and manual dispatches. Superseded runs are cancelled.
 
 ### Customize configuration
 
