@@ -51,5 +51,8 @@
       "vue/no-parsing-error": "error",
       "no-undef": "error"
     }
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
