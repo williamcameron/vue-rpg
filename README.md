@@ -26,12 +26,11 @@ Use Node.js 22. The historical lockfile is not aligned with the manifest; instal
 
 ```sh
 npm run lint
-npm run build
-npx playwright install chromium
 npm test
+npm run build
 ```
 
-The browser smoke test serves the production build and verifies Home and About navigation. GitHub Actions runs these checks on pull requests and pushes to `master`.
+Unit tests use Node.js's built-in test runner and require no browser. GitHub Actions runs lint, unit tests and the production build on pull requests and manual dispatches. Superseded runs are cancelled.
 
 ### Customize configuration
 
