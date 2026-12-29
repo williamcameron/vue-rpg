@@ -17,10 +17,11 @@ test('router resolves Home and About without a browser', () => {
 })
 
 test('shared game state reacts to changes and preserves old saves', async () => {
-  let raw = '{"version":1,"hp":16,"gold":3,"xp":5,"enemy":0,"location":"Forest"}'
+  const key = 'vue-rpg-save'
+  const data = new Map([[key, '{"version":1,"hp":16,"gold":3,"xp":5,"enemy":0,"location":"Forest"}']])
   const storage = {
-    getItem(key) { assert.equal(key, 'vue-rpg-save'); return raw },
-    setItem(key, value) { assert.equal(key, 'vue-rpg-save'); raw = value }
+    getItem(key) { return data.get(key) ?? null },
+    setItem(key, value) { data.set(key, value) }
   }
   const session = createGameState(() => storage)
   assert.ok(isReadonly(session.state) && isReactive(session.state))
@@ -35,17 +36,17 @@ test('shared game state reacts to changes and preserves old saves', async () => 
     assert.equal(session.act('attack'), 'You dealt 3 damage and took 2 damage.')
     await nextTick()
     assert.deepEqual(hp, [16, 14])
-    const saved = JSON.parse(raw)
+    const saved = JSON.parse(data.get(key))
     assert.equal(saved.enemy, 6)
-    assert.equal(saved.version, 1)
+    assert.equal(saved.version, 2)
     assert.equal(saved.inventory['wooden-sword'], 1)
     assert.equal(createGameState(() => storage).state.game.hp, 14)
-    const previous = raw
+    const previous = data.get(key)
     assert.equal(session.act('load'), null)
-    assert.equal(raw, previous)
+    assert.equal(data.get(key), previous)
     session.reset()
     assert.equal(session.state.game.hp, 20)
-    assert.equal(JSON.parse(raw).gold, 0)
+    assert.equal(JSON.parse(data.get(key)).gold, 0)
   } finally {
     stop()
   }

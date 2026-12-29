@@ -38,7 +38,7 @@ test('adventure log describes real combat outcomes and ignores blocked actions',
   assert.equal(act('attack'), null)
 })
 
-test('initial character fields and additive version 1 save validation', () => {
+test('initial character fields and explicit version 1 migration', () => {
   const s = rules.fresh()
   assert.equal(s.level, 1)
   assert.deepEqual(s.position, { x: 0, y: 0 })
@@ -52,11 +52,13 @@ test('initial character fields and additive version 1 save validation', () => {
   assert.deepEqual(rules.load(JSON.stringify(s)), s)
   const legacy = {version: 1, hp: 13, gold: 9, xp: 5, enemy: 0, location: 'Forest'}
   const loaded = rules.load(JSON.stringify(legacy))
+  assert.equal(loaded.version, 2)
   assert.equal(loaded.hp, 13)
   assert.equal(loaded.gold, 9)
   assert.equal(loaded.level, 1)
   assert.deepEqual(loaded.inventory, another.inventory)
   const invalid = rules.load(JSON.stringify({...legacy, level: 11, position: {x: -1, y: 2}, inventory: {'wooden-sword': -1, 'healing-potion': 0, unknown: 99}}))
+  assert.equal(invalid.version, 2)
   assert.equal(invalid.hp, 13)
   assert.equal(invalid.level, 1)
   assert.deepEqual(invalid.position, {x: 0, y: 0})
@@ -74,4 +76,23 @@ test('position resets on region transitions and recovery', () => {
   assert.deepEqual(s.position, { x: 3, y: 5 })
   rules.rest(s)
   assert.deepEqual(s.position, { x: 0, y: 0 })
+})
+
+test('version 2 rejects missing or invalid fields and unsupported versions', () => {
+  const game = rules.fresh()
+  for (const raw of ['broken', JSON.stringify({...game, version: 99}), JSON.stringify({...game, position: null}), JSON.stringify({...game, inventory: {}}), JSON.stringify({...game, level: 0})]) {
+    assert.equal(rules.decode(raw), null)
+  }
+  assert.equal(rules.decode(JSON.stringify(game)).migrated, false)
+})
+
+test('combat rewards remain within the safe integer save boundary', () => {
+  const game = rules.fresh()
+  game.gold = Number.MAX_SAFE_INTEGER - 1
+  game.xp = Number.MAX_SAFE_INTEGER
+  rules.explore(game)
+  rules.attack(game); rules.attack(game); rules.attack(game)
+  assert.equal(game.gold, Number.MAX_SAFE_INTEGER)
+  assert.equal(game.xp, Number.MAX_SAFE_INTEGER)
+  assert.ok(rules.decode(JSON.stringify(game)))
 })
