@@ -1,0 +1,12 @@
+# Oakwood Chronicles — Game design
+
+## Current prototype
+A single-player browser fantasy RPG. Explore from the village into the forest, fight a goblin, earn gold and XP, and return to recover. Health starts at 20; goblins have 9 HP; attacks deal 3 damage and surviving enemies retaliate for 2. Victory awards 3 gold and 5 XP. Rest restores health and clears encounters. These are prototype values, not final balance.
+
+## Intended experience
+Explore tile-based regions, interact with NPCs, fight turn-based encounters, collect equipment and consumables, level up, complete quests and unlock new regions and bosses. Make progress visible through clear stats, feedback and accessible responsive controls. The release roadmap targets five regions, ten levels, fifteen quests, twenty enemies and thirty items; these are targets, not implemented content.
+
+## Persistence and scope
+Local-only play, no account, backend, paid services or multiplayer. Current version 1 saves use the `vue-rpg-save` localStorage key; preserve compatible saves or provide explicit migration. Storage errors must remain visible and reset requires confirmation. Export/import is planned. Use existing framework capabilities and small focused tests; migrate to Vue 3/Vite as the next roadmap step. No unnecessary dependencies.
+
+See [ROADMAP.md](ROADMAP.md) for ordered milestones and issue links.

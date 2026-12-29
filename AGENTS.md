@@ -19,10 +19,10 @@ Do not add speculative features, wrappers, dependencies, configuration or abstra
 ## Repository workflow
 
 - Inspect the latest default branch, relevant issues, open pull requests and recent changes before starting.
-- Prioritise security, failing builds, reproducible dependency installs, bugs, reliability and accessibility before optional features.
+- Work on the lowest-numbered incomplete roadmap issue until verified merged and complete. Prefer meaningful player-facing improvements within scope; address necessary prerequisites.
 - Keep each contribution focused and independently reviewable. Follow existing conventions and avoid unrelated formatting changes.
 - Use a dedicated branch and one PR per autonomous execution. Skip if no worthwhile change exists or three automation-authored PRs are already open.
-- Do not automatically merge PRs. Report additional verified problems in existing issues or create a new actionable issue only when no equivalent open issue exists.
+- Review and merge safe PRs when all relevant and required checks pass on the exact head and protections and approvals are satisfied. Never bypass protections. Revisit pending CI; tag @williamcameron only for genuine human intervention. Maintain CHANGELOG.md and create actionable roadmap issues for worthwhile new ideas after duplicate checks. Move to the next issue on the next run.
 - Never commit credentials or bypass security controls. Keep dependency changes compatible and keep the lockfile aligned with the manifest when changing dependencies.
 
 ## Validation and review
