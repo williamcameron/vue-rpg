@@ -2,7 +2,7 @@
 
 ## 2026-12-29
 
-- Migrate to Vue 3, Vite and supported ESLint tooling; preserve existing routes and saves (roadmap [#82](https://github.com/williamcameron/vue-rpg/issues/82)).
+- Migrate to Vue 3, Vite and supported ESLint tooling; preserve existing routes and saves ([#119](https://github.com/williamcameron/vue-rpg/pull/119); roadmap [#82](https://github.com/williamcameron/vue-rpg/issues/82)).
 - Document the game design and ordered roadmap ([#118](https://github.com/williamcameron/vue-rpg/pull/118)).
 - Add a local-only playable RPG prototype: village, forest, goblin combat, health, gold, XP and versioned saves ([#117](https://github.com/williamcameron/vue-rpg/pull/117); roadmap issues #83–#85 and #93–#96 partially addressed).
 - Restore reproducible CI installs ([#79](https://github.com/williamcameron/vue-rpg/pull/79)).
