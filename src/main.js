@@ -1,12 +1,7 @@
-import Vue from 'vue'
+import { createApp } from 'vue'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
-import router from './router'
-import store from './store'
+import routes from './router.js'
 
-Vue.config.productionTip = false
-
-new Vue({
-  router,
-  store,
-  render: h => h(App)
-}).$mount('#app')
+const router = createRouter({ history: createWebHashHistory(), routes })
+createApp(App).use(router).mount('#app')

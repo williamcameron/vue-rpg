@@ -1,9 +1,6 @@
-const { test } = require('node:test')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const vm = require('node:vm')
-const source = fs.readFileSync(require('node:path').join(__dirname, '../src/game.js'), 'utf8')
-const rules = vm.runInNewContext(source.replace('export default', '(') + ')')
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import rules from '../src/game.js'
 test('combat rewards once, recovery and defeat', () => {
   const s = rules.fresh()
   rules.explore(s)
