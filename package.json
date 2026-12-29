@@ -3,56 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "serve": "vue-cli-service serve",
-    "build": "vue-cli-service build",
-    "lint": "eslint --ext .js,.vue src",
-    "test": "node --test tests/*.test.cjs"
+    "serve": "vite",
+    "build": "vite build",
+    "lint": "eslint src",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
-    "core-js": "3.46.0",
-    "vue": "2.7.16",
-    "vue-router": "3.6.5",
-    "vuex": "3.6.2"
+    "vue": "3.5.48",
+    "vue-router": "4.6.5"
   },
   "devDependencies": {
-    "@vue/cli-plugin-babel": "5.0.9",
-    "@vue/cli-service": "5.0.9",
-    "vue-template-compiler": "2.7.16",
-    "eslint": "8.57.1",
-    "eslint-plugin-vue": "9.33.0",
-    "@babel/core": "^7.28.4",
-    "@babel/plugin-transform-modules-commonjs": "^7.27.1"
-  },
-  "postcss": {
-    "plugins": {
-      "autoprefixer": {}
-    }
-  },
-  "browserslist": [
-    "> 1%",
-    "last 2 versions"
-  ],
-  "eslintConfig": {
-    "root": true,
-    "parser": "vue-eslint-parser",
-    "parserOptions": {
-      "parser": "espree",
-      "ecmaVersion": 2020,
-      "sourceType": "module"
-    },
-    "plugins": [
-      "vue"
-    ],
-    "env": {
-      "browser": true,
-      "es6": true
-    },
-    "rules": {
-      "vue/no-parsing-error": "error",
-      "no-undef": "error"
-    }
+    "@vitejs/plugin-vue": "6.1.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-vue": "10.14.0",
+    "globals": "17.15.1",
+    "vite": "8.4.6",
+    "vue-eslint-parser": "10.5.1"
   },
   "engines": {
-    "node": "22.x"
-  }
+    "node": ">=22.13.0 <23"
+  },
+  "type": "module"
 }

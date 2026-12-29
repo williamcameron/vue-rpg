@@ -1,4 +1,6 @@
-# vue-rpg
+# Oakwood Chronicles
+
+A local-only fantasy RPG built with Vue 3 and Vite. Use Node.js 22 (22.13 or later).
 
 ## Project setup
 
@@ -32,6 +34,8 @@ npm run build
 
 Unit tests use Node.js's built-in test runner and require no browser. GitHub Actions runs lint, unit tests and the production build on pull requests and manual dispatches. Superseded runs are cancelled.
 
-### Customize configuration
+### Static hosting
 
-See the [Vue CLI Configuration Reference](https://cli.vuejs.org/config/).
+Vite builds relative asset URLs into `dist/`. Hash-based navigation supports static hosting without server routing; the Cloudflare static assets configuration remains unchanged. Existing version 1 saves use the same `vue-rpg-save` localStorage key.
+
+See the [Vite configuration reference](https://vite.dev/config/) for build settings.
