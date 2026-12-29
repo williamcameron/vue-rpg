@@ -26,6 +26,7 @@
 }
 
 #nav a.router-link-exact-active {
-  color: #42b982;
+  color: #237a50;
+  text-decoration: underline;
 }
 </style>
