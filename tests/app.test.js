@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { compileTemplate, parse } from 'vue/compiler-sfc'
-import { reactive } from 'vue'
+import { isReadonly, isReactive, watchEffect, nextTick } from 'vue'
 import routes from '../src/router.js'
-import rules from '../src/game.js'
+import { createGameState } from '../src/gameState.js'
 
 test('router resolves Home and About without a browser', () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
@@ -16,15 +16,49 @@ test('router resolves Home and About without a browser', () => {
   }
 })
 
-test('Vue reactive game state retains the version 1 save format', () => {
-  const original = '{"version":1,"hp":16,"gold":3,"xp":5,"enemy":0,"location":"Forest"}'
-  const game = reactive(rules.load(original))
-  assert.deepEqual(JSON.parse(JSON.stringify(game)), JSON.parse(original))
-  rules.explore(game)
-  rules.attack(game)
-  assert.equal(game.hp, 14)
-  assert.equal(game.enemy, 6)
-  assert.equal(rules.load(JSON.stringify(game)).enemy, 6)
+test('shared game state reacts to changes and preserves old saves', async () => {
+  let raw = '{"version":1,"hp":16,"gold":3,"xp":5,"enemy":0,"location":"Forest"}'
+  const storage = {
+    getItem(key) { assert.equal(key, 'vue-rpg-save'); return raw },
+    setItem(key, value) { assert.equal(key, 'vue-rpg-save'); raw = value }
+  }
+  const session = createGameState(() => storage)
+  assert.ok(isReadonly(session.state) && isReactive(session.state))
+  const hp = []
+  const stop = watchEffect(() => hp.push(session.state.game.hp))
+  try {
+    assert.equal(session.state.game.gold, 3)
+    assert.equal(session.state.game.level, 1)
+    assert.deepEqual(session.state.game.position, { x: 0, y: 0 })
+    assert.deepEqual(session.state.game.inventory, { 'wooden-sword': 1, 'healing-potion': 1 })
+    session.act('explore')
+    assert.equal(session.act('attack'), 'You dealt 3 damage and took 2 damage.')
+    await nextTick()
+    assert.deepEqual(hp, [16, 14])
+    const saved = JSON.parse(raw)
+    assert.equal(saved.enemy, 6)
+    assert.equal(saved.version, 1)
+    assert.equal(saved.inventory['wooden-sword'], 1)
+    assert.equal(createGameState(() => storage).state.game.hp, 14)
+    const previous = raw
+    assert.equal(session.act('load'), null)
+    assert.equal(raw, previous)
+    session.reset()
+    assert.equal(session.state.game.hp, 20)
+    assert.equal(JSON.parse(raw).gold, 0)
+  } finally {
+    stop()
+  }
+})
+
+test('game remains playable if storage is unavailable', () => {
+  const session = createGameState(() => { throw new Error('blocked') })
+  assert.match(session.state.saveStatus, /unavailable/)
+  session.act('explore')
+  assert.equal(session.state.game.enemy, 9)
+  assert.match(session.state.saveStatus, /Unable to save/)
+  session.reset()
+  assert.equal(session.state.game.location, 'Village')
 })
 
 test('application templates compile without errors', () => {

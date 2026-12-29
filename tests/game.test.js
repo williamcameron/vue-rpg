@@ -37,3 +37,41 @@ test('adventure log describes real combat outcomes and ignores blocked actions',
   assert.equal(act('attack'), 'You were defeated. Return to Oakwood Village to recover.')
   assert.equal(act('attack'), null)
 })
+
+test('initial character fields and additive version 1 save validation', () => {
+  const s = rules.fresh()
+  assert.equal(s.level, 1)
+  assert.deepEqual(s.position, { x: 0, y: 0 })
+  assert.deepEqual(s.inventory, { 'wooden-sword': 1, 'healing-potion': 1 })
+  const another = rules.fresh()
+  s.inventory['healing-potion'] = 0
+  s.level = 2
+  s.position.x = 3
+  assert.equal(another.inventory['healing-potion'], 1)
+  assert.equal(another.position.x, 0)
+  assert.deepEqual(rules.load(JSON.stringify(s)), s)
+  const legacy = {version: 1, hp: 13, gold: 9, xp: 5, enemy: 0, location: 'Forest'}
+  const loaded = rules.load(JSON.stringify(legacy))
+  assert.equal(loaded.hp, 13)
+  assert.equal(loaded.gold, 9)
+  assert.equal(loaded.level, 1)
+  assert.deepEqual(loaded.inventory, another.inventory)
+  const invalid = rules.load(JSON.stringify({...legacy, level: 11, position: {x: -1, y: 2}, inventory: {'wooden-sword': -1, 'healing-potion': 0, unknown: 99}}))
+  assert.equal(invalid.hp, 13)
+  assert.equal(invalid.level, 1)
+  assert.deepEqual(invalid.position, {x: 0, y: 0})
+  assert.deepEqual(invalid.inventory, {'wooden-sword': 1, 'healing-potion': 0})
+})
+
+test('position resets on region transitions and recovery', () => {
+  const s = rules.fresh()
+  s.position = { x: 2, y: 4 }
+  rules.explore(s)
+  assert.deepEqual(s.position, { x: 0, y: 0 })
+  s.position = { x: 3, y: 5 }
+  rules.attack(s); rules.attack(s); rules.attack(s)
+  rules.explore(s)
+  assert.deepEqual(s.position, { x: 3, y: 5 })
+  rules.rest(s)
+  assert.deepEqual(s.position, { x: 0, y: 0 })
+})
