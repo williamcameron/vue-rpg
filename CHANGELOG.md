@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- Centralise reactive character state, introduce level and starter inventory, and initialise position while preserving version 1 saves (roadmap [#84](https://github.com/williamcameron/vue-rpg/issues/84)).
 - Introduce a responsive adventure dashboard with a character HUD, world scenes, accessible navigation and a recent action log ([#121](https://github.com/williamcameron/vue-rpg/pull/121); roadmap [#83](https://github.com/williamcameron/vue-rpg/issues/83)).
 - Migrate to Vue 3, Vite and supported ESLint tooling; preserve existing routes and saves ([#119](https://github.com/williamcameron/vue-rpg/pull/119); roadmap [#82](https://github.com/williamcameron/vue-rpg/issues/82)).
 - Document the game design and ordered roadmap ([#118](https://github.com/williamcameron/vue-rpg/pull/118)).
