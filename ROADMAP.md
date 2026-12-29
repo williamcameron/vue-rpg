@@ -38,3 +38,4 @@ Work in ascending issue order. An issue is complete only after its acceptance cr
 - [#114](https://github.com/williamcameron/vue-rpg/issues/114) — [34 | v1.0] Add Dark Citadel and final boss
 - [#115](https://github.com/williamcameron/vue-rpg/issues/115) — [35 | v1.0] Expand content to full release targets
 - [#116](https://github.com/williamcameron/vue-rpg/issues/116) — [36 | v1.0] Perform release verification and documentation
+- [#120](https://github.com/williamcameron/vue-rpg/issues/120) — Expand the README and in-game player guide

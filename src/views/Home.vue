@@ -1,29 +1,78 @@
 <template>
-  <main class="adventure">
-    <header><p>LOCAL ADVENTURE · PROTOTYPE</p><h1>Oakwood Chronicles</h1><p>Explore the forest, defeat goblins and return to the village.</p></header>
+  <div class="adventure">
+    <header class="page-heading">
+      <div>
+        <h1>Your adventure</h1>
+        <p>Explore the forest, defeat goblins and return to safety.</p>
+      </div>
+      <p class="save-status" role="status">{{ saveStatus }}</p>
+    </header>
+
     <section class="stats" aria-label="Character statistics">
-      <div>Health <strong>{{ game.hp }} / 20</strong><progress :value="game.hp" max="20" aria-label="Health"></progress></div>
-      <div>Gold <strong>{{ game.gold }}</strong></div><div>XP <strong>{{ game.xp }}</strong></div>
-    </section>
-    <section class="scene">
-      <p>{{ game.location === 'Village' ? '🏡' : '🌲' }}</p><h2>{{ game.location }}</h2>
-      <p role="status">{{ !game.hp ? 'You were defeated. Return to the village to recover.' : game.enemy ? 'A goblin approaches! Health: ' + game.enemy + '/9' : game.location === 'Forest' ? 'The path is clear. Explore again or return home.' : 'A safe place to recover before your next adventure.' }}</p>
-      <div class="actions">
-        <button :disabled="!game.hp || !!game.enemy" @click="act('explore')">Explore forest</button>
-        <button :disabled="!game.hp || !game.enemy" @click="act('attack')">Attack goblin</button>
-        <button @click="act('rest')">Return &amp; rest</button>
+      <div class="stat health">
+        <span>Health</span>
+        <strong>{{ game.hp }} <small>/ 20</small></strong>
+        <progress :value="game.hp" max="20" aria-label="Health"></progress>
+      </div>
+      <div class="stat">
+        <span>Gold</span>
+        <strong class="gold">{{ game.gold }}</strong>
+      </div>
+      <div class="stat">
+        <span>Experience</span>
+        <strong>{{ game.xp }} <small>XP</small></strong>
       </div>
     </section>
-    <p role="status">{{ saveStatus }}</p>
-    <button class="reset" @click="reset">Reset adventure</button>
-  </main>
+
+    <div class="dashboard">
+      <section class="world" aria-labelledby="location-heading">
+        <div class="world-art" :class="{ forest: game.location === 'Forest' }" aria-hidden="true">
+          <span>{{ game.location === 'Village' ? '🏡' : '🌲' }}</span>
+          <span v-if="game.enemy" class="encounter-icon">👺</span>
+        </div>
+        <div class="world-content">
+          <div class="world-heading">
+            <h2 id="location-heading">{{ game.location === 'Village' ? 'Oakwood Village' : 'Whispering Forest' }}</h2>
+            <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
+          </div>
+          <p class="scene-status" role="status">{{ !game.hp ? 'You were defeated. Return to the village to recover.' : game.enemy ? 'A goblin approaches! Health: ' + game.enemy + '/9' : game.location === 'Forest' ? 'The path is clear. Explore again or return home.' : 'A safe place to recover before your next adventure.' }}</p>
+          <div class="actions">
+            <button :disabled="!game.hp || !!game.enemy" @click="act('explore')">Explore forest</button>
+            <button :disabled="!game.hp || !game.enemy" @click="act('attack')">Attack goblin</button>
+            <button class="secondary" @click="act('rest')">Return &amp; rest</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="log-panel" aria-labelledby="log-heading">
+        <h2 id="log-heading">Adventure log</h2>
+        <p class="muted">Recent actions · not saved</p>
+        <div role="log" aria-label="Adventure events">
+          <p v-if="!events.length" class="empty-log">Your journey will appear here as you explore.</p>
+          <ul v-else class="events">
+            <li v-for="event in events" :key="event.id">{{ event.message }}</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <footer class="adventure-footer">
+      <button class="reset secondary" @click="reset">Reset adventure</button>
+    </footer>
+  </div>
 </template>
+
 <script>
 import rules from '../game'
+import { describeAction } from '../adventureLog.js'
+
 const key = 'vue-rpg-save'
+
 export default {
   name: 'home',
-  data() { return { game: rules.fresh(), saveStatus: '' } },
+  data() {
+    return { game: rules.fresh(), saveStatus: '', events: [], nextEventId: 0 }
+  },
   created() {
     try { this.game = rules.load(window.localStorage.getItem(key)); this.saveStatus = 'Progress saves on this device.' }
     catch (_) { this.saveStatus = 'Storage unavailable. Progress will not persist.' }
@@ -33,22 +82,98 @@ export default {
       try { window.localStorage.setItem(key, JSON.stringify(this.game)); this.saveStatus = 'Progress saved on this device.' }
       catch (_) { this.saveStatus = 'Unable to save progress.' }
     },
-    act(action) { rules[action](this.game); this.save() },
-    reset() { if (window.confirm('Reset all adventure progress?')) { this.game = rules.fresh(); this.save() } }
+    record(message) {
+      if (!message) return
+      this.events.unshift({ id: this.nextEventId++, message })
+      if (this.events.length > 10) this.events.pop()
+    },
+    act(action) {
+      const before = { ...this.game }
+      rules[action](this.game)
+      this.record(describeAction(action, before, this.game))
+      this.save()
+    },
+    reset() {
+      if (window.confirm('Reset all adventure progress?')) {
+        this.game = rules.fresh()
+        this.events = []
+        this.record('Adventure reset. A new journey begins.')
+        this.save()
+      }
+    }
   }
 }
 </script>
+
 <style scoped>
-.adventure { max-width: 760px; margin: 0 auto; padding: 24px; color: #f1f5e9; background: #172b26; border-radius: 16px; }
-header p { color: #c1d6c6; }
-.stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
-.stats div { flex: 1 1 120px; padding: 16px; background: #263e34; border-radius: 8px; }
-strong, progress { display: block; margin: 8px auto; max-width: 100%; }
-.scene { padding: 24px 12px; background: #20382e; border-radius: 12px; }
-.scene > p:first-child { font-size: 48px; margin: 0; }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-button { font: inherit; font-weight: bold; padding: 12px 16px; border: 0; border-radius: 6px; background: #d9e9b4; color: #172b26; cursor: pointer; }
-button:disabled { opacity: .55; cursor: not-allowed; }
-button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
-.reset { background: transparent; color: #f1f5e9; border: 1px solid #c1d6c6; }
+.adventure { --panel: #1a2923; --border: #34483e; --muted: #b0c1b5; }
+.page-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+h1, h2 { margin: 0; font-family: Georgia, serif; line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 2.75rem); }
+h2 { font-size: clamp(1.25rem, 3vw, 1.55rem); }
+.page-heading p { margin: 8px 0 0; color: var(--muted); }
+.save-status { max-width: 280px; font-size: .85rem; }
+.stats { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.stat { min-width: 0; padding: 16px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+.stat span { display: block; color: var(--muted); font-size: .8rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
+.stat strong { display: block; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.25; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat small { font-size: .9rem; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.gold { color: #e9d39d; }
+progress { display: block; width: 100%; height: 10px; margin-top: 12px; border: 0; background: #38473d; border-radius: 8px; accent-color: #a5c77f; }
+progress::-webkit-progress-bar { background: #38473d; border-radius: 8px; }
+progress::-webkit-progress-value { background: #a5c77f; border-radius: 8px; }
+progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
+.dashboard { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.world, .log-panel { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+.world { overflow: hidden; }
+.world-art {
+  min-height: 195px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background: radial-gradient(ellipse at 15% 100%, #4d6440 0 34%, transparent 35%),
+    radial-gradient(ellipse at 85% 100%, #354d37 0 40%, transparent 41%),
+    linear-gradient(155deg, #b7bba0, #6e9168 60%, #405e48);
+  font-size: clamp(4rem, 10vw, 6rem);
+  line-height: 1;
+  border-bottom: 1px solid var(--border);
+}
+.world-art.forest {
+  background: radial-gradient(ellipse at 9% 100%, #30533d 0 37%, transparent 38%),
+    radial-gradient(ellipse at 90% 100%, #1d3a2d 0 42%, transparent 43%),
+    linear-gradient(155deg, #7d9c80, #466c53 55%, #253e32);
+}
+.encounter-icon { font-size: clamp(2.5rem, 7vw, 4rem); }
+.world-content, .log-panel { padding: 20px; }
+.world-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.location-tag { padding: 4px 10px; border-radius: 20px; border: 1px solid #506a53; color: #d4e4c3; background: #283d2e; font-size: .8rem; }
+.scene-status { color: #d7e2d7; min-height: 3em; margin: 12px 0 18px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+button { min-height: 44px; padding: 11px 15px; border: 1px solid transparent; border-radius: 8px; background: #dce9b6; color: #14221a; font: inherit; font-weight: 700; cursor: pointer; }
+button:hover:not(:disabled) { background: #f0f4ce; }
+button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cursor: not-allowed; }
+.secondary { background: #283c31; border-color: #526b59; color: #e4eee4; }
+.secondary:hover:not(:disabled) { background: #3d5545; }
+.log-panel h2 { margin-bottom: 6px; }
+.muted, .empty-log { color: var(--muted); font-size: .9rem; }
+.muted { margin: 0 0 16px; }
+.empty-log { padding: 14px; border: 1px dashed var(--border); border-radius: 8px; margin: 0; }
+.events { list-style: none; padding: 0; margin: 0; }
+.events li { padding: 11px 0 11px 12px; border-left: 2px solid #68875e; color: #d7e2d7; font-size: .9rem; overflow-wrap: anywhere; }
+.events li + li { border-top: 1px solid var(--border); }
+.events li:first-child { border-left-color: #e9d39d; color: #f2f4e9; }
+.adventure-footer { margin-top: 20px; display: flex; justify-content: flex-end; }
+.reset { font-size: .9rem; }
+@media (max-width: 760px) {
+  .dashboard { grid-template-columns: 1fr; }
+  .world-art { min-height: 165px; }
+}
+@media (max-width: 480px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .health { grid-column: 1 / -1; }
+  .stat, .world-content, .log-panel { padding: 14px; }
+  .actions { display: grid; grid-template-columns: 1fr; }
+  .adventure-footer button { width: 100%; }
+}
 </style>
