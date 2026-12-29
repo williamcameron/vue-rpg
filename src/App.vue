@@ -1,32 +1,69 @@
 <template>
-  <div>
-    <div id="nav">
-      <router-link to="/">Home</router-link> |
-      <router-link to="/about">About</router-link>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand">Oakwood Chronicles</span>
+      <nav aria-label="Main navigation">
+        <router-link to="/">Adventure</router-link>
+        <router-link to="/about">About</router-link>
+      </nav>
     </div>
+  </header>
+  <main class="shell">
     <router-view/>
-  </div>
+  </main>
 </template>
 
 <style>
-#app {
-  font-family: 'Avenir', Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-align: center;
-  color: #2c3e50;
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #101a17;
+  color: #f2f4e9;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.5;
 }
-#nav {
-  padding: 30px;
+.topbar {
+  border-bottom: 1px solid #34483e;
+  background: #17251f;
 }
-
-#nav a {
+.topbar-inner {
+  max-width: 1160px;
+  margin: auto;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.brand {
+  font-family: Georgia, serif;
+  font-size: clamp(1.25rem, 3.5vw, 1.6rem);
   font-weight: bold;
-  color: #2c3e50;
+  color: #e9d39d;
 }
-
-#nav a.router-link-exact-active {
-  color: #237a50;
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav a {
+  padding: 10px 16px;
+  color: #c9d7cd;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 8px;
+}
+nav a:hover { background: #263a30; }
+nav a.router-link-exact-active {
+  background: #344b38;
+  color: #f1f3d2;
   text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:focus-visible { outline: 3px solid #f1d48b; outline-offset: 3px; }
+.shell { max-width: 1160px; margin: auto; padding: 28px 24px 48px; }
+@media (max-width: 480px) {
+  .topbar-inner { padding: 12px 16px; gap: 8px; }
+  .topbar-inner nav { width: 100%; }
+  nav a { text-align: center; flex: 1; }
+  .shell { padding: 20px 14px 32px; }
 }
 </style>
