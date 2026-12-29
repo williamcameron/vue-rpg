@@ -1,6 +1,6 @@
 # Development roadmap
 
-Work in ascending issue order. An issue is complete only after its acceptance criteria are met and merged. GitHub issue state is the source of truth; the POC partially implements several later steps.
+Work in ascending issue order unless a focused attempt is blocked or cannot make safe progress. Record the blocker and next action, notify the owner, and select the lowest suitable independent player-facing improvement in the same run; revisit stalled issues when conditions change. An issue is complete only after its acceptance criteria are met and merged. GitHub issue state is the source of truth; the POC partially implements several later steps.
 
 - [#81](https://github.com/williamcameron/vue-rpg/issues/81) — [01 | v0.1] Document game design and ordered roadmap
 - [#82](https://github.com/williamcameron/vue-rpg/issues/82) — [02 | v0.1] Implement Vue 3 and Vite migration

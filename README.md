@@ -36,6 +36,6 @@ Unit tests use Node.js's built-in test runner and require no browser. GitHub Act
 
 ### Static hosting
 
-Vite builds relative asset URLs into `dist/`. Hash-based navigation supports static hosting without server routing; the Cloudflare static assets configuration remains unchanged. Existing version 1 saves use the same `vue-rpg-save` localStorage key.
+Vite builds relative asset URLs into `dist/`. Hash-based navigation supports static hosting without server routing; the Cloudflare static assets configuration remains unchanged. Existing version 1 saves upgrade to version 2 using the same `vue-rpg-save` localStorage key. A last valid backup and an invalid-save recovery copy are retained on the device; conflicting data is not overwritten automatically.
 
 See the [Vite configuration reference](https://vite.dev/config/) for build settings.

@@ -19,7 +19,7 @@ Do not add speculative features, wrappers, dependencies, configuration or abstra
 ## Repository workflow
 
 - Inspect the latest default branch, relevant issues, open pull requests and recent changes before starting.
-- Work on the lowest-numbered incomplete roadmap issue until verified merged and complete. Prefer meaningful player-facing improvements within scope; address necessary prerequisites.
+- Normally work on the lowest-numbered incomplete roadmap issue until verified merged and complete. Prefer meaningful player-facing improvements within scope; address necessary prerequisites. If a focused attempt cannot make safe progress because of a failure, dependency or blocker, document the evidence and next action on the issue or PR, flag it in the run report, and move to the lowest suitable independent player-facing issue in the same run. Keep stalled issues open and reassess them when conditions change; tag the owner only for genuine intervention. Each run should deliver a substantive commit or PR update when safe work exists, not an empty heartbeat commit.
 - Keep each contribution focused and independently reviewable. Follow existing conventions and avoid unrelated formatting changes.
 - Use a dedicated branch and one PR per autonomous execution. Skip if no worthwhile change exists or three automation-authored PRs are already open.
 - Review and merge safe PRs when all relevant and required checks pass on the exact head and protections and approvals are satisfied. Never bypass protections. Revisit pending CI; tag @williamcameron only for genuine human intervention. Maintain CHANGELOG.md and create actionable roadmap issues for worthwhile new ideas after duplicate checks. Move to the next issue on the next run.
