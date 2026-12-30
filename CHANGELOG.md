@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Add a CI-gated GitHub Pages publishing workflow for master with a post-deployment HTML check (roadmap [#87](https://github.com/williamcameron/vue-rpg/issues/87)).
 - Replace the placeholder About page with a player guide and expand local setup instructions ([#125](https://github.com/williamcameron/vue-rpg/pull/125); roadmap [#120](https://github.com/williamcameron/vue-rpg/issues/120)).
 - Add an accessible save-management panel with portable JSON backups, confirmed imports and reset, and actionable error feedback (roadmap [#86](https://github.com/williamcameron/vue-rpg/issues/86)).
 

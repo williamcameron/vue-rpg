@@ -46,4 +46,10 @@ Vite builds relative asset URLs into `dist/`. Hash-based navigation supports sta
 
 Use **Save management** on the adventure screen to download your active progress as JSON or import a valid version 1 or 2 backup. Imports require confirmation and a successful localStorage write before replacing the active adventure. Export your current progress before importing or resetting.
 
+### GitHub Pages
+
+The **Publish GitHub Pages** workflow runs on pushes to `master` (or manually from Actions, selecting `master`). It installs the locked dependencies, runs lint and unit tests, builds `dist/`, publishes the static artifact using GitHub's official Pages actions, and checks the published HTML. Cloudflare deployment is unaffected.
+
+One-time repository setup: open [Settings → Pages](https://github.com/williamcameron/vue-rpg/settings/pages) and select **GitHub Actions** as the publishing source. After merging, check the workflow's deployment URL; the expected project URL is https://williamcameron.github.io/vue-rpg/. No `gh-pages` branch or personal access token is required. Browser saves belong to each hosting origin, so use Save management to transfer backups between Cloudflare and GitHub Pages.
+
 See the [Vite configuration reference](https://vite.dev/config/) for build settings.
