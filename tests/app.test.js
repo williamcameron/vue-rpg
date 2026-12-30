@@ -63,7 +63,7 @@ test('game remains playable if storage is unavailable', () => {
 })
 
 test('application templates compile without errors', () => {
-  for (const file of ['App.vue', 'views/Home.vue', 'views/About.vue', 'components/HelloWorld.vue']) {
+  for (const file of ['App.vue', 'views/Home.vue', 'views/About.vue', 'components/HelloWorld.vue', 'components/VillageMap.vue']) {
     const source = readFileSync(new URL('../src/' + file, import.meta.url), 'utf8')
     const { descriptor, errors } = parse(source, { filename: file })
     assert.deepEqual(errors, [], file)
