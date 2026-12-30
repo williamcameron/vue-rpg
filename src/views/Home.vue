@@ -30,8 +30,9 @@
 
     <div class="dashboard">
       <section class="world" aria-labelledby="location-heading">
-        <div class="world-art" :class="{ forest: game.location === 'Forest' }" aria-hidden="true">
-          <span>{{ game.location === 'Village' ? '🏡' : '🌲' }}</span>
+        <VillageMap v-if="game.location === 'Village'" :position="game.position" />
+        <div v-else class="world-art forest" aria-hidden="true">
+          <span>🌲</span>
           <span v-if="game.enemy" class="encounter-icon">👺</span>
         </div>
         <div class="world-content">
@@ -89,9 +90,11 @@
 
 <script>
 import { gameState } from '../gameState.js'
+import VillageMap from '../components/VillageMap.vue'
 
 export default {
   name: 'home',
+  components: { VillageMap },
   data() {
     return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '' }
   },
