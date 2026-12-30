@@ -19,7 +19,8 @@
     <section>
       <h2>Saving your progress</h2>
       <p>Progress saves automatically after meaningful actions in this browser. No account is required. Check the save status for storage or recovery warnings. Clearing browser site data may remove your progress.</p>
-      <p>Reset adventure starts a new character after confirmation. Your existing progress will be replaced.</p>
+      <p>Use Save management on the adventure screen to download your current progress as a JSON backup or import a valid version 1 or 2 save. Import requires confirmation and a successful storage write before the active adventure is replaced.</p>
+      <p>Reset adventure starts a new character after confirmation. Download a backup before resetting or importing.</p>
     </section>
     <router-link class="play" to="/">Return to adventure</router-link>
   </article>

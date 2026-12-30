@@ -19,6 +19,7 @@ npm run serve
 ```
 
 Open the local URL printed by Vite (normally http://localhost:5173).
+
 ### Build for production
 
 ```sh
@@ -42,5 +43,7 @@ Unit tests use Node.js's built-in test runner and require no browser. GitHub Act
 ### Static hosting
 
 Vite builds relative asset URLs into `dist/`. Hash-based navigation supports static hosting without server routing; the Cloudflare static assets configuration remains unchanged. Existing version 1 saves upgrade to version 2 using the same `vue-rpg-save` localStorage key. A last valid backup and an invalid-save recovery copy are retained on the device; conflicting data is not overwritten automatically.
+
+Use **Save management** on the adventure screen to download your active progress as JSON or import a valid version 1 or 2 backup. Imports require confirmation and a successful localStorage write before replacing the active adventure. Export your current progress before importing or resetting.
 
 See the [Vite configuration reference](https://vite.dev/config/) for build settings.
