@@ -26,3 +26,19 @@ export function villageTileAt(x, y) {
 export function villageDisplayPosition(position) {
   return villageTileAt(position?.x, position?.y)?.walkable ? position : { x: 0, y: 0 }
 }
+
+export const villageNpcs = [
+  { id: 'elder', name: 'Elder Mira', x: 2, y: 1, dialogue: 'Welcome to Oakwood! The forest beyond our village is restless. Prepare carefully, and return here if you need to recover.' },
+  { id: 'merchant', name: 'Merchant Bram', x: 7, y: 4, dialogue: 'Adventurers always need supplies. Keep your gold safe; my shop will open soon.' }
+]
+
+export function canTalkToNpc(game, npc) {
+  if (!npc || game.location !== 'Village' || !game.hp || game.enemy) return false
+  const { x, y } = villageDisplayPosition(game.position)
+  return Math.abs(npc.x - x) + Math.abs(npc.y - y) === 1
+}
+
+export function villageDialogue(game, id) {
+  const npc = villageNpcs.find(npc => npc.id === id)
+  return canTalkToNpc(game, npc) ? npc.name + ': ' + npc.dialogue : null
+}

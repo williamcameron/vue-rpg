@@ -8,8 +8,9 @@
          :style="{ gridTemplateColumns: 'repeat(' + rows[0].length + ', minmax(0, 1fr))' }">
       <template v-for="(row, y) in rows" :key="y">
         <div v-for="(tile, x) in row" :key="x" class="tile"
-             :class="'terrain-' + tiles[tile].kind" :title="tiles[tile].label">
+             :class="'terrain-' + tiles[tile].kind" :title="npcAt(x, y)?.name ?? tiles[tile].label">
           <span v-if="tiles[tile].icon" class="terrain-icon">{{ tiles[tile].icon }}</span>
+          <span v-if="npcAt(x, y)" class="npc-marker">!</span>
           <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker">◆</span>
         </div>
       </template>
@@ -17,6 +18,7 @@
     <figcaption>
       <div class="map-legend">
         <span><i class="legend-player">◆</i> You</span>
+        <span><i class="npc-legend">!</i> Villager</span>
         <span><i class="legend-path"></i> Path</span>
         <span><i class="legend-grass"></i> Grass</span>
         <span><i class="legend-structure">🏠</i> Buildings</span>
@@ -30,12 +32,15 @@
 </template>
 
 <script>
-import { villageRows, villageTiles, villageDisplayPosition } from '../villageMap.js'
+import { villageRows, villageTiles, villageDisplayPosition, villageNpcs } from '../villageMap.js'
 
 export default {
   name: 'VillageMap',
   props: { position: { type: Object, required: true } },
   data() { return { rows: villageRows, tiles: villageTiles } },
+  methods: {
+    npcAt(x, y) { return villageNpcs.find(npc => npc.x === x && npc.y === y) }
+  },
   computed: {
     displayPosition() { return villageDisplayPosition(this.position) },
     positionAdjusted() { return this.displayPosition !== this.position }
@@ -57,6 +62,8 @@ export default {
 .terrain-well { background: radial-gradient(circle, #7c9aa0 0 35%, #465b52 36% 54%, #597b45 55%); }
 .terrain-icon { font-size: clamp(.9rem, 3vw, 1.85rem); line-height: 1; filter: drop-shadow(0 2px 1px #16211980); }
 .player-marker { display: grid; place-items: center; width: 68%; height: 68%; border-radius: 50%; border: 2px solid #fff0b0; background: #233228; color: #ffe09a; font-size: clamp(.7rem, 2.5vw, 1.35rem); box-shadow: 0 0 0 2px #253328, 0 2px 4px #162119; }
+.npc-marker, .npc-legend { background: #f5d784; color: #2a2314; border-radius: 50%; font-weight: 800; }
+.npc-marker { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 15px; height: 15px; font-size: 11px; line-height: 1; box-shadow: 0 1px 3px #162119; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; font-size: .78rem; color: #e4eee4; }
 .map-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .map-legend i { display: inline-grid; width: 16px; height: 16px; place-items: center; font-style: normal; border-radius: 3px; }

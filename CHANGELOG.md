@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Meet Elder Mira and Merchant Bram at marked village buildings, with nearby dialogue prompts and conversations in the adventure log (roadmap [#91](https://github.com/williamcameron/vue-rpg/issues/91)).
+
 - Show movement feedback when paths are blocked and verify collision at every village tile and map edge (roadmap [#90](https://github.com/williamcameron/vue-rpg/issues/90)).
 - Walk around Oakwood Village using focused keyboard controls or touch buttons; successful steps save automatically (roadmap [#89](https://github.com/williamcameron/vue-rpg/issues/89)).
 - Render Oakwood Village as a responsive data-driven tile map with terrain, buildings and a player marker (roadmap [#88](https://github.com/williamcameron/vue-rpg/issues/88)).
