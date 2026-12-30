@@ -1,4 +1,4 @@
-import { villageRows, villageTiles, villageDisplayPosition } from './villageMap.js'
+import { villageTileAt, villageDisplayPosition } from './villageMap.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 
@@ -39,7 +39,7 @@ export default {
     const [dx, dy] = offsets[direction]
     const start = villageDisplayPosition(s.position)
     const x = start.x + dx, y = start.y + dy
-    if (!villageTiles[villageRows[y]?.[x]]?.walkable) return false
+    if (!villageTileAt(x, y)?.walkable) return false
     s.position = { x, y }
     return true
   },

@@ -18,7 +18,11 @@ export const villageTiles = {
   s: { kind: 'building', label: 'Workshop', icon: '🛖', walkable: false }
 }
 
+export function villageTileAt(x, y) {
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0) return null
+  return villageTiles[villageRows[y]?.[x]] ?? null
+}
+
 export function villageDisplayPosition(position) {
-  const tile = villageRows[position?.y]?.[position?.x]
-  return villageTiles[tile]?.walkable ? position : { x: 0, y: 0 }
+  return villageTileAt(position?.x, position?.y)?.walkable ? position : { x: 0, y: 0 }
 }

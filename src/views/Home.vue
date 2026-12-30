@@ -40,6 +40,7 @@
               {{ direction }}
             </button>
           </div>
+          <p class="movement-status" role="status">{{ movementStatus }}</p>
         </div>
         <div v-else class="world-art forest" aria-hidden="true">
           <span>🌲</span>
@@ -106,7 +107,7 @@ export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '' }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '' }
   },
   computed: {
     game() { return this.session.game },
@@ -114,7 +115,13 @@ export default {
   },
   methods: {
     move(direction) {
-      gameState.move(direction)
+      this.fileMessage = ''
+      if (gameState.move(direction)) {
+        const { x, y } = this.game.position
+        this.movementStatus = 'Moved ' + direction + ' to tile (' + x + ', ' + y + ').'
+      } else {
+        this.movementStatus = 'That way is blocked. Try another direction.'
+      }
     },
     handleMovementKey(event) {
       if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !this.game.hp) return
@@ -130,6 +137,7 @@ export default {
       if (this.events.length > 10) this.events.pop()
     },
     act(action) {
+      this.movementStatus = ''
       this.fileMessage = ''
       this.record(gameState.act(action))
     },
@@ -163,6 +171,7 @@ export default {
       }
       try {
         if (gameState.importSave(await file.text(), () => window.confirm('Replace your current adventure with this backup?'))) {
+          this.movementStatus = ''
           this.events = []
           this.record('Adventure restored from a backup.')
         }
@@ -174,6 +183,7 @@ export default {
     reset() {
       if (window.confirm('Reset all adventure progress?')) {
         this.fileMessage = ''
+        this.movementStatus = ''
         gameState.reset()
         this.events = []
         this.record('Adventure reset. A new journey begins.')
@@ -208,6 +218,7 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .movement-help { margin: 12px 14px 8px; color: var(--muted); font-size: .85rem; }
 .movement-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
 .movement-controls button { min-width: 44px; text-transform: capitalize; }
+.movement-status { min-height: 1.4em; margin: 0 14px 12px; color: #e9d39d; font-size: .85rem; }
 .world-art {
   min-height: 195px;
   display: flex;
