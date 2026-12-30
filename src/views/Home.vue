@@ -66,6 +66,11 @@
           <div class="actions">
             <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore forest' }}</button>
             <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
+            <template v-if="activeEnemy && game.hp">
+              <button class="secondary" @click="act('defend')">Defend</button>
+              <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
+              <button class="secondary" @click="act('flee')">Flee</button>
+            </template>
             <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
@@ -90,7 +95,7 @@
               <span>{{ item.replaceAll('-', ' ') }}</span><strong>×{{ quantity }}</strong>
             </li>
           </ul>
-          <p class="muted">Items cannot be used yet.</p>
+          <p class="muted">Healing potions can be used during combat when injured.</p>
         </section>
       </aside>
     </div>
@@ -136,6 +141,7 @@ export default {
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
     canExplore() { return rules.canExplore(this.game) },
+    canUsePotion() { return rules.canUsePotion(this.game) },
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {

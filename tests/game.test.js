@@ -199,3 +199,38 @@ test('old enemy health migrates to goblin identity; invalid enemy IDs and health
   rules.rest(beetle)
   assert.equal(beetle.enemyId, null)
 })
+
+test('defending spends a turn, rounds damage up and can end in defeat', () => {
+  const s = { ...rules.fresh(), location: 'Forest', position: { x: 5, y: 2 }, hp: 3 }
+  rules.explore(s)
+  rules.defend(s)
+  assert.equal(s.hp, 1)
+  assert.equal(s.enemy, 9)
+  rules.defend(s)
+  assert.equal(s.hp, 0)
+  for (const action of ['attack', 'defend', 'potion', 'flee']) {
+    const before = structuredClone(s)
+    rules[action](s)
+    assert.deepEqual(s, before)
+  }
+})
+
+test('fleeing clears the enemy and leaves the player at the encounter tile', () => {
+  const s = { ...rules.fresh(), location: 'Forest', position: { x: 5, y: 2 }, hp: 7 }
+  rules.explore(s)
+  rules.attack(s)
+  const before = structuredClone(s)
+  rules.flee(s)
+  assert.deepEqual(s, { ...before, enemy: 0, enemyId: null })
+  assert.equal(rules.canExplore(s), true)
+  assert.equal(rules.move(s, 'left'), true)
+})
+
+test('a potion restores eight health before the enemy counterattacks', () => {
+  const s = { ...rules.fresh(), hp: 4 }
+  rules.explore(s)
+  rules.potion(s)
+  assert.equal(s.hp, 10)
+  assert.equal(s.enemy, 9)
+  assert.equal(s.inventory['healing-potion'], 0)
+})

@@ -2,11 +2,13 @@ import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.
 import { enemyById, forestEnemyAt } from './enemies.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
+const maxHp = 20
+const combatEnemy = s => s.hp > 0 && s.enemy > 0 ? enemyById(s.enemyId) : undefined
 
 export default {
   fresh() {
     return {
-      version: 2, level: 1, hp: 20, gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
+      version: 2, level: 1, hp: maxHp, gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
       inventory: { 'wooden-sword': 1, 'healing-potion': 1 }
     }
@@ -14,7 +16,7 @@ export default {
   decode(raw) {
     try {
       const s = JSON.parse(raw)
-      if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) || s.hp > 20 ||
+      if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) || s.hp > maxHp ||
         !nonNegativeInteger(s.gold) || !nonNegativeInteger(s.xp) ||
         !Number.isInteger(s.enemy) || s.enemy < 0 ||
         !['Village', 'Forest'].includes(s.location) || (s.location === 'Village' && s.enemy !== 0)) return null
@@ -74,8 +76,8 @@ export default {
     s.position = { x: 0, y: 0 }
   },
   attack(s) {
-    const enemy = enemyById(s.enemyId)
-    if (!s.enemy || !s.hp || !enemy) return
+    const enemy = combatEnemy(s)
+    if (!enemy) return
     s.enemy = Math.max(0, s.enemy - 3)
     if (s.enemy) s.hp = Math.max(0, s.hp - enemy.damage)
     else {
@@ -84,11 +86,29 @@ export default {
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + 5)
     }
   },
+  defend(s) {
+    const enemy = combatEnemy(s)
+    if (!enemy) return
+    s.hp = Math.max(0, s.hp - Math.ceil(enemy.damage / 2))
+  },
+  canUsePotion(s) {
+    return !!combatEnemy(s) && s.hp < maxHp && s.inventory['healing-potion'] > 0
+  },
+  potion(s) {
+    if (!this.canUsePotion(s)) return
+    s.inventory['healing-potion']--
+    s.hp = Math.max(0, Math.min(maxHp, s.hp + 8) - enemyById(s.enemyId).damage)
+  },
+  flee(s) {
+    if (!combatEnemy(s)) return
+    s.enemy = 0
+    s.enemyId = null
+  },
   rest(s) {
     s.location = 'Village'
     s.position = { x: 0, y: 0 }
     s.enemy = 0
     s.enemyId = null
-    s.hp = 20
+    s.hp = maxHp
   }
 }
