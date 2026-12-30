@@ -30,7 +30,17 @@
 
     <div class="dashboard">
       <section class="world" aria-labelledby="location-heading">
-        <VillageMap v-if="game.location === 'Village'" :position="game.position" />
+        <div v-if="game.location === 'Village'" class="movement-area" tabindex="0"
+             aria-label="Village movement" @keydown="handleMovementKey">
+          <VillageMap :position="game.position" />
+          <p class="movement-help">Focus this area and use arrow keys or WASD, or tap a direction.</p>
+          <div class="movement-controls" role="group" aria-label="Move around village">
+            <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
+                    class="secondary" :disabled="!game.hp" @click="move(direction)">
+              {{ direction }}
+            </button>
+          </div>
+        </div>
         <div v-else class="world-art forest" aria-hidden="true">
           <span>🌲</span>
           <span v-if="game.enemy" class="encounter-icon">👺</span>
@@ -103,6 +113,17 @@ export default {
     saveStatus() { return this.session.saveStatus }
   },
   methods: {
+    move(direction) {
+      gameState.move(direction)
+    },
+    handleMovementKey(event) {
+      if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !this.game.hp) return
+      const keys = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' }
+      const key = event.key.toLowerCase()
+      if (!Object.hasOwn(keys, key)) return
+      event.preventDefault()
+      this.move(keys[key])
+    },
     record(message) {
       if (!message) return
       this.events.unshift({ id: this.nextEventId++, message })
@@ -183,6 +204,10 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .dashboard { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .world, .log-panel, .kit, .save-panel { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
 .world { overflow: hidden; }
+.movement-area:focus-visible { outline: 2px solid #e9d39d; outline-offset: -3px; }
+.movement-help { margin: 12px 14px 8px; color: var(--muted); font-size: .85rem; }
+.movement-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
+.movement-controls button { min-width: 44px; text-transform: capitalize; }
 .world-art {
   min-height: 195px;
   display: flex;

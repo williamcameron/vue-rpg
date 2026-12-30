@@ -2,7 +2,7 @@
   <figure class="village-map">
     <div class="map-top">
       <strong>Oakwood Village map</strong>
-      <span class="map-mode">Exploration preview</span>
+      <span class="map-mode">Exploration</span>
     </div>
     <div class="tile-grid" aria-hidden="true"
          :style="{ gridTemplateColumns: 'repeat(' + rows[0].length + ', minmax(0, 1fr))' }">
@@ -23,7 +23,7 @@
         <span><i class="legend-structure">🌳</i> Trees</span>
         <span><i class="legend-structure">⛲</i> Well</span>
       </div>
-      <p class="map-caption">Your location: tile ({{ displayPosition.x }}, {{ displayPosition.y }}). Movement is coming in the next update.</p>
+      <p class="map-caption">Your location: tile ({{ displayPosition.x }}, {{ displayPosition.y }}). Use the movement controls below.</p>
       <p v-if="positionAdjusted" class="map-caption">Saved position is not on a walkable village tile; showing the entrance without changing your save.</p>
     </figcaption>
   </figure>

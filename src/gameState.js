@@ -77,6 +77,11 @@ export function createGameState(getStorage = () => window.localStorage) {
       if (JSON.stringify(state.game) !== previous) save()
       return describeAction(action, before, state.game)
     },
+    move(direction) {
+      if (!rules.move(state.game, direction)) return false
+      save()
+      return true
+    },
     exportSave() {
       return JSON.stringify(state.game, null, 2)
     },

@@ -71,3 +71,17 @@ test('application templates compile without errors', () => {
     assert.deepEqual(compileTemplate({ source: descriptor.template.content, filename: file, id: file }).errors, [], file)
   }
 })
+
+test('successful village movement persists and blocked movement does not write', () => {
+  const data = new Map()
+  let writes = 0
+  const storage = { getItem: key => data.get(key) ?? null, setItem(key, value) { writes++; data.set(key, value) } }
+  const session = createGameState(() => storage)
+  assert.equal(session.move('up'), false)
+  assert.equal(writes, 0)
+  assert.equal(session.move('right'), true)
+  assert.deepEqual(createGameState(() => storage).state.game.position, { x: 1, y: 0 })
+  const previous = writes
+  assert.equal(session.move('right'), false)
+  assert.equal(writes, previous)
+})

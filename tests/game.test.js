@@ -96,3 +96,23 @@ test('combat rewards remain within the safe integer save boundary', () => {
   assert.equal(game.xp, Number.MAX_SAFE_INTEGER)
   assert.ok(rules.decode(JSON.stringify(game)))
 })
+
+test('village movement respects terrain, boundaries and encounter state', () => {
+  const s = rules.fresh()
+  assert.equal(rules.move(s, 'up'), false)
+  assert.equal(rules.move(s, 'right'), true)
+  assert.deepEqual(s.position, { x: 1, y: 0 })
+  assert.equal(rules.move(s, 'right'), false)
+  assert.equal(rules.move(s, 'constructor'), false)
+  assert.equal(rules.move(s, 'down'), true)
+  assert.deepEqual(s.position, { x: 1, y: 1 })
+  rules.explore(s)
+  assert.equal(rules.move(s, 'right'), false)
+  rules.rest(s)
+  s.hp = 0
+  assert.equal(rules.move(s, 'right'), false)
+  s.hp = 20
+  s.position = { x: 999, y: 999 }
+  assert.equal(rules.move(s, 'right'), true)
+  assert.deepEqual(s.position, { x: 1, y: 0 })
+})
