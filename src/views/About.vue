@@ -1,5 +1,37 @@
 <template>
-  <div class="about">
-    <h1>This is an about page</h1>
-  </div>
+  <article class="guide">
+    <h1>Welcome to Oakwood Chronicles</h1>
+    <p>A local, single-player fantasy RPG. Begin in Oakwood Village, venture into the Whispering Forest and build your fortune one encounter at a time.</p>
+    <section>
+      <h2>How to play</h2>
+      <ol>
+        <li><strong>Explore forest:</strong> encounter a goblin with 9 health.</li>
+        <li><strong>Attack goblin:</strong> deal 3 damage. A surviving goblin strikes back for 2 damage.</li>
+        <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to 20. You can do this even after defeat.</li>
+      </ol>
+      <p>Each victory earns 3 gold and 5 XP. Explore again to find another encounter.</p>
+    </section>
+    <section>
+      <h2>Your character</h2>
+      <p>The adventure dashboard displays health, level, gold and experience. Your starter inventory contains a wooden sword and healing potion. Items cannot yet be used, and levelling is planned for a later release.</p>
+      <p>The adventure log displays your ten most recent actions during your current visit. It is not saved.</p>
+    </section>
+    <section>
+      <h2>Saving your progress</h2>
+      <p>Progress saves automatically after meaningful actions in this browser. No account is required. Check the save status for storage or recovery warnings. Clearing browser site data may remove your progress.</p>
+      <p>Reset adventure starts a new character after confirmation. Your existing progress will be replaced.</p>
+    </section>
+    <router-link class="play" to="/">Return to adventure</router-link>
+  </article>
 </template>
+
+<style scoped>
+.guide { max-width: 760px; margin: auto; }
+h1, h2 { font-family: Georgia, serif; line-height: 1.2; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.75rem); }
+section { padding: 16px 20px; margin: 16px 0; border: 1px solid #34483e; border-radius: 12px; background: #1a2923; }
+section h2 { margin-top: 0; color: #e9d39d; }
+section p:last-child { margin-bottom: 0; }
+li + li { margin-top: 8px; }
+.play { display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border-radius: 8px; background: #dce9b6; color: #14221a; font-weight: 700; }
+</style>

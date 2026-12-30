@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30
+
+- Replace the placeholder About page with a player guide and expand local setup instructions ([#120](https://github.com/williamcameron/vue-rpg/issues/120)).
+
 ## 2026-12-29
 
 - Document the hourly contributor stall-and-switch policy so a blocked issue does not stall independent player-facing work ([#123](https://github.com/williamcameron/vue-rpg/pull/123)).
