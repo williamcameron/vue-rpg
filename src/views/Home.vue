@@ -52,6 +52,17 @@
             <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
           </div>
           <p class="scene-status" role="status">{{ !game.hp ? 'You were defeated. Return to the village to recover.' : game.enemy ? 'A goblin approaches! Health: ' + game.enemy + '/9' : game.location === 'Forest' ? 'The path is clear. Explore again or return home.' : 'A safe place to recover before your next adventure.' }}</p>
+          <section v-if="game.location === 'Village'" class="villagers" aria-labelledby="villagers-heading">
+            <h3 id="villagers-heading">Meet the villagers</h3>
+            <p class="muted">Walk to a tile next to a marked villager to talk.</p>
+            <ul class="villager-list">
+              <li v-for="npc in villagers" :key="npc.id">
+                <div><strong>{{ npc.name }}</strong><span class="muted">Tile ({{ npc.x }}, {{ npc.y }}) · {{ !game.hp ? 'Recover first' : canTalk(npc) ? 'Nearby' : 'Move closer' }}</span></div>
+                <button class="secondary" :disabled="!canTalk(npc)" :aria-label="'Talk to ' + npc.name" @click="talk(npc)">Talk</button>
+              </li>
+            </ul>
+            <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
+          </section>
           <div class="actions">
             <button :disabled="!game.hp || !!game.enemy" @click="act('explore')">Explore forest</button>
             <button :disabled="!game.hp || !game.enemy" @click="act('attack')">Attack goblin</button>
@@ -65,7 +76,7 @@
           <h2 id="log-heading">Adventure log</h2>
           <p class="muted">Recent actions · not saved</p>
           <div role="log" aria-label="Adventure events">
-            <p v-if="!events.length" class="empty-log">Your journey will appear here as you explore.</p>
+            <p v-if="!events.length" class="empty-log">Your journey and conversations will appear here.</p>
             <ul v-else class="events">
               <li v-for="event in events" :key="event.id">{{ event.message }}</li>
             </ul>
@@ -102,21 +113,30 @@
 <script>
 import { gameState } from '../gameState.js'
 import VillageMap from '../components/VillageMap.vue'
+import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
 
 export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '' }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs }
   },
   computed: {
     game() { return this.session.game },
     saveStatus() { return this.session.saveStatus }
   },
   methods: {
+    canTalk(npc) { return canTalkToNpc(this.game, npc) },
+    talk(npc) {
+      const message = villageDialogue(this.game, npc.id)
+      if (!message) return
+      this.dialogue = message
+      this.record(message)
+    },
     move(direction) {
       this.fileMessage = ''
       if (gameState.move(direction)) {
+        this.dialogue = ''
         const { x, y } = this.game.position
         this.movementStatus = 'Moved ' + direction + ' to tile (' + x + ', ' + y + ').'
       } else {
@@ -137,6 +157,7 @@ export default {
       if (this.events.length > 10) this.events.pop()
     },
     act(action) {
+      this.dialogue = ''
       this.movementStatus = ''
       this.fileMessage = ''
       this.record(gameState.act(action))
@@ -171,6 +192,7 @@ export default {
       }
       try {
         if (gameState.importSave(await file.text(), () => window.confirm('Replace your current adventure with this backup?'))) {
+          this.dialogue = ''
           this.movementStatus = ''
           this.events = []
           this.record('Adventure restored from a backup.')
@@ -183,6 +205,7 @@ export default {
     reset() {
       if (window.confirm('Reset all adventure progress?')) {
         this.fileMessage = ''
+        this.dialogue = ''
         this.movementStatus = ''
         gameState.reset()
         this.events = []
@@ -248,6 +271,15 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .world-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .location-tag { padding: 4px 10px; border-radius: 20px; border: 1px solid #506a53; color: #d4e4c3; background: #283d2e; font-size: .8rem; }
 .scene-status { color: #d7e2d7; min-height: 3em; margin: 12px 0 18px; }
+.villagers { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #15251e; }
+.villagers h3 { margin: 0 0 6px; font-family: Georgia, serif; color: #e9d39d; }
+.villagers .muted { margin: 0; }
+.villager-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.villager-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.villager-list li + li { border-top: 1px solid var(--border); }
+.villager-list li div { min-width: 0; }
+.villager-list span.muted { display: block; font-size: .8rem; margin-top: 3px; }
+.dialogue { margin: 6px 0 0; padding: 12px; background: #283d2e; border-left: 3px solid #e9d39d; color: #f2f4e9; font-size: .9rem; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 button { min-height: 44px; padding: 11px 15px; border: 1px solid transparent; border-radius: 8px; background: #dce9b6; color: #14221a; font: inherit; font-weight: 700; cursor: pointer; }
 button:hover:not(:disabled) { background: #f0f4ce; }

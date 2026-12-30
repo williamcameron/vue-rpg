@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { villageRows, villageTiles, villageTileAt, villageDisplayPosition } from '../src/villageMap.js'
+import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue } from '../src/villageMap.js'
 
 test('village layout is rectangular, has known terrain and a walkable spawn', () => {
   assert.equal(villageRows.length, 6)
@@ -49,4 +49,40 @@ test('every cardinal step from every walkable village tile stays within bounds a
     }
   }
   for (const tile of ['t', 'c', 'i', 'w', 's', 'boundary']) assert.ok(blocked.has(tile), tile)
+})
+
+test('villagers have marked, reachable sites and dialogue only from cardinally adjacent tiles', () => {
+  const game = rules.fresh()
+  for (const npc of villageNpcs) {
+    assert.equal(villageTileAt(npc.x, npc.y).kind, 'building')
+    let reachable = 0
+    for (let y = 0; y < villageRows.length; y++) {
+      for (let x = 0; x < villageRows[y].length; x++) {
+        if (!villageTileAt(x, y).walkable) continue
+        game.position = { x, y }
+        const adjacent = Math.abs(npc.x - x) + Math.abs(npc.y - y) === 1
+        assert.equal(canTalkToNpc(game, npc), adjacent)
+        const before = JSON.stringify(game)
+        assert.equal(villageDialogue(game, npc.id), adjacent ? npc.name + ': ' + npc.dialogue : null)
+        assert.equal(JSON.stringify(game), before)
+        if (adjacent) reachable++
+      }
+    }
+    assert.ok(reachable > 0, npc.name)
+  }
+})
+
+test('dialogue rejects unknown NPCs, combat, defeat and other regions', () => {
+  const game = rules.fresh()
+  game.position = { x: 1, y: 1 }
+  assert.ok(villageDialogue(game, 'elder'))
+  assert.equal(villageDialogue(game, 'unknown'), null)
+  game.hp = 0
+  assert.equal(villageDialogue(game, 'elder'), null)
+  game.hp = 20
+  game.enemy = 9
+  assert.equal(villageDialogue(game, 'elder'), null)
+  game.enemy = 0
+  game.location = 'Forest'
+  assert.equal(villageDialogue(game, 'elder'), null)
 })
