@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- Show movement feedback when paths are blocked and verify collision at every village tile and map edge (roadmap [#90](https://github.com/williamcameron/vue-rpg/issues/90)).
 - Walk around Oakwood Village using focused keyboard controls or touch buttons; successful steps save automatically (roadmap [#89](https://github.com/williamcameron/vue-rpg/issues/89)).
 - Render Oakwood Village as a responsive data-driven tile map with terrain, buildings and a player marker (roadmap [#88](https://github.com/williamcameron/vue-rpg/issues/88)).
 - Add a CI-gated GitHub Pages publishing workflow for master with a post-deployment HTML check (roadmap [#87](https://github.com/williamcameron/vue-rpg/issues/87)).
