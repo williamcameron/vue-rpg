@@ -2,15 +2,16 @@
   <figure class="village-map" :class="{ 'forest-map': location === 'Forest' }">
     <div class="map-top">
       <strong>{{ location === 'Village' ? 'Oakwood Village' : 'Whispering Forest' }} map</strong>
-      <span class="map-mode"><span v-if="enemy" aria-hidden="true">👺 </span>{{ enemy ? 'Encounter' : 'Exploration' }}</span>
+      <span class="map-mode"><span v-if="enemy" aria-hidden="true">{{ enemy.icon }} </span>{{ enemy ? enemy.name : 'Exploration' }}</span>
     </div>
     <div class="tile-grid" aria-hidden="true"
          :style="{ gridTemplateColumns: 'repeat(' + rows[0].length + ', minmax(0, 1fr))' }">
       <template v-for="(row, y) in rows" :key="y">
         <div v-for="(tile, x) in row" :key="x" class="tile"
-             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': x === 0 && y === 0 }]" :title="x === 0 && y === 0 ? 'Region gate' : npcAt(x, y)?.name ?? tiles[tile].label">
+             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': x === 0 && y === 0 }]" :title="tileTitle(tile, x, y)">
           <span v-if="tiles[tile].icon" class="terrain-icon">{{ tiles[tile].icon }}</span>
           <span v-if="npcAt(x, y)" class="npc-marker">!</span>
+          <span v-if="enemyAt(x, y)" class="encounter-marker">{{ enemyAt(x, y).icon }}</span>
           <span v-if="x === 0 && y === 0" class="gate-marker">⇄</span>
           <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker">◆</span>
         </div>
@@ -21,6 +22,7 @@
         <span><i class="legend-player">◆</i> You</span>
         <span><i class="gate-legend">⇄</i> Gate</span>
         <span v-if="location === 'Village'"><i class="npc-legend">!</i> Villager</span>
+        <span v-else><i class="encounter-legend">⚔</i> Enemy sites</span>
         <span><i class="legend-path"></i> Path</span>
         <span><i class="legend-grass"></i> Grass</span>
         <span v-if="location === 'Village'"><i class="legend-structure">🏠</i> Buildings</span>
@@ -28,6 +30,7 @@
         <span v-if="location === 'Village'"><i class="legend-structure">⛲</i> Well</span>
       </div>
       <p class="map-caption">Your location: tile ({{ displayPosition.x }}, {{ displayPosition.y }}). The region gate is at tile (0, 0).</p>
+      <p v-if="location === 'Forest'" class="map-caption">Encounter sites: {{ encounterSites }}</p>
       <p v-if="positionAdjusted" class="map-caption">Saved position is not on a walkable tile; showing the entrance without changing your save.</p>
     </figcaption>
   </figure>
@@ -35,16 +38,24 @@
 
 <script>
 import { regionRows, villageTiles, regionDisplayPosition, villageNpcs } from '../villageMap.js'
+import { enemyById, forestEncounters, forestEnemyAt } from '../enemies.js'
 
 export default {
   name: 'VillageMap',
-  props: { position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Number, default: 0 } },
+  props: { position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
   data() { return { tiles: villageTiles } },
   methods: {
-    npcAt(x, y) { return this.location === 'Village' ? villageNpcs.find(npc => npc.x === x && npc.y === y) : undefined }
+    npcAt(x, y) { return this.location === 'Village' ? villageNpcs.find(npc => npc.x === x && npc.y === y) : undefined },
+    enemyAt(x, y) { return this.location === 'Forest' ? forestEnemyAt(x, y) : undefined },
+    tileTitle(tile, x, y) {
+      const enemy = this.enemyAt(x, y)
+      if (x === 0 && y === 0) return enemy ? 'Region gate · ' + enemy.name : 'Region gate'
+      return enemy?.name ?? this.npcAt(x, y)?.name ?? this.tiles[tile].label
+    }
   },
   computed: {
     rows() { return regionRows[this.location] },
+    encounterSites() { return forestEncounters.map(site => enemyById(site.enemyId).name + ' (' + site.x + ', ' + site.y + ')').join(' · ') },
     displayPosition() { return regionDisplayPosition(this.location, this.position) },
     positionAdjusted() { return this.displayPosition !== this.position }
   }
@@ -72,6 +83,8 @@ export default {
 .gate-tile { box-shadow: inset 0 0 0 2px #f5d784; }
 .gate-marker, .gate-legend { background: #243d41; color: #f5d784; border: 1px solid #f5d784; }
 .gate-marker { position: absolute; z-index: 1; top: 1px; right: 1px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; font-size: 11px; line-height: 1; }
+.encounter-marker, .encounter-legend { background: #533b32; color: #ffe1b0; border: 1px solid #ffc77d; }
+.encounter-marker { position: absolute; bottom: 1px; left: 1px; z-index: 1; display: grid; place-items: center; width: clamp(15px, 3vw, 25px); aspect-ratio: 1; border-radius: 4px; font-size: clamp(11px, 2vw, 18px); line-height: 1; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; font-size: .78rem; color: #e4eee4; }
 .map-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .map-legend i { display: inline-grid; width: 16px; height: 16px; place-items: center; font-style: normal; border-radius: 3px; }

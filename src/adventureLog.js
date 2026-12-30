@@ -1,9 +1,11 @@
+import { enemyById } from './enemies.js'
+
 export function describeAction(action, before, after) {
   if (action === 'explore' && after.enemy > before.enemy) {
-    return 'A goblin appeared in Whispering Forest.'
+    return 'A ' + enemyById(after.enemyId).name.toLowerCase() + ' appeared in Whispering Forest.'
   }
   if (action === 'attack' && after.enemy < before.enemy) {
-    if (!after.enemy) return `Goblin defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP.`
+    if (!after.enemy) return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP.`
     if (!after.hp) return 'You were defeated. Return to Oakwood Village to recover.'
     return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.`
   }

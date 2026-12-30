@@ -156,3 +156,21 @@ test('forest map and position persist; rejected gate transitions do not write', 
   assert.deepEqual(returned.position, {x: 0, y: 0})
   assert.equal(returned.hp, 16)
 })
+
+test('non-goblin encounters persist without duplicating or restoring enemy health', () => {
+  const { data, writes, storage } = fixture([])
+  const start = {...rules.fresh(), location: 'Forest', position: {x: 7, y: 5}}
+  data.set(key, JSON.stringify(start))
+  const session = createGameState(() => storage)
+  assert.equal(session.act('explore'), 'A stone beetle appeared in Whispering Forest.')
+  assert.equal(session.state.game.enemy, 12)
+  session.act('attack')
+  const restored = createGameState(() => storage)
+  assert.equal(restored.state.game.enemyId, 'stone-beetle')
+  assert.equal(restored.state.game.enemy, 9)
+  const previous = writes.length
+  assert.equal(restored.act('explore'), null)
+  assert.equal(writes.length, previous)
+  restored.act('attack')
+  assert.equal(restored.state.game.enemy, 6)
+})

@@ -1,11 +1,12 @@
 import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.js'
+import { enemyById, forestEnemyAt } from './enemies.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 
 export default {
   fresh() {
     return {
-      version: 2, level: 1, hp: 20, gold: 0, xp: 0, enemy: 0, location: 'Village',
+      version: 2, level: 1, hp: 20, gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
       inventory: { 'wooden-sword': 1, 'healing-potion': 1 }
     }
@@ -15,9 +16,13 @@ export default {
       const s = JSON.parse(raw)
       if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) || s.hp > 20 ||
         !nonNegativeInteger(s.gold) || !nonNegativeInteger(s.xp) ||
-        !Number.isInteger(s.enemy) || s.enemy < 0 || s.enemy > 9 ||
+        !Number.isInteger(s.enemy) || s.enemy < 0 ||
         !['Village', 'Forest'].includes(s.location) || (s.location === 'Village' && s.enemy !== 0)) return null
-      const game = { ...this.fresh(), hp: s.hp, gold: s.gold, xp: s.xp, enemy: s.enemy, location: s.location }
+      // Older version 1 and 2 saves only recorded the goblin's remaining health.
+      const enemyId = Object.hasOwn(s, 'enemyId') ? s.enemyId : s.enemy ? 'goblin' : null
+      const enemy = enemyById(enemyId)
+      if (s.enemy ? !enemy || s.enemy > enemy.maxHp : enemyId !== null) return null
+      const game = { ...this.fresh(), hp: s.hp, gold: s.gold, xp: s.xp, enemy: s.enemy, enemyId, location: s.location }
       const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= 10
       const validPosition = s.position && nonNegativeInteger(s.position.x) && nonNegativeInteger(s.position.y)
       const validInventory = Object.keys(game.inventory).every(item => nonNegativeInteger(s.inventory?.[item]))
@@ -43,14 +48,22 @@ export default {
     s.position = { x, y }
     return true
   },
+  encounterAt(s) {
+    if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
+    if (s.location !== 'Forest') return undefined
+    const { x, y } = regionDisplayPosition(s.location, s.position)
+    return forestEnemyAt(x, y)
+  },
   canExplore(s) {
-    return s.hp > 0 && !s.enemy && (s.location === 'Forest' || (s.location === 'Village' && atRegionGate(s.location, s.position)))
+    return s.hp > 0 && !s.enemy && !!this.encounterAt(s)
   },
   explore(s) {
     if (!this.canExplore(s)) return
-    if (s.location === 'Village') s.position = { x: 0, y: 0 }
+    const enemy = this.encounterAt(s)
+    s.position = s.location === 'Village' ? { x: 0, y: 0 } : regionDisplayPosition(s.location, s.position)
     s.location = 'Forest'
-    s.enemy = 9
+    s.enemyId = enemy.id
+    s.enemy = enemy.maxHp
   },
   canLeave(s) {
     return s.location === 'Forest' && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
@@ -61,10 +74,12 @@ export default {
     s.position = { x: 0, y: 0 }
   },
   attack(s) {
-    if (!s.enemy || !s.hp) return
+    const enemy = enemyById(s.enemyId)
+    if (!s.enemy || !s.hp || !enemy) return
     s.enemy = Math.max(0, s.enemy - 3)
-    if (s.enemy) s.hp = Math.max(0, s.hp - 2)
+    if (s.enemy) s.hp = Math.max(0, s.hp - enemy.damage)
     else {
+      s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + 3)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + 5)
     }
@@ -73,6 +88,7 @@ export default {
     s.location = 'Village'
     s.position = { x: 0, y: 0 }
     s.enemy = 0
+    s.enemyId = null
     s.hp = 20
   }
 }
