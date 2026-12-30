@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30
+
+- Add an accessible save-management panel with portable JSON backups, confirmed imports and reset, and actionable error feedback (roadmap [#86](https://github.com/williamcameron/vue-rpg/issues/86)).
+
 ## 2026-12-29
 
 - Document the hourly contributor stall-and-switch policy so a blocked issue does not stall independent player-facing work ([#123](https://github.com/williamcameron/vue-rpg/pull/123)).
