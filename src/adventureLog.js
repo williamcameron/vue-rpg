@@ -7,6 +7,7 @@ export function describeAction(action, before, after) {
     if (!after.hp) return 'You were defeated. Return to Oakwood Village to recover.'
     return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.`
   }
+  if (action === 'leave' && before.location === 'Forest' && after.location === 'Village') return 'Returned to Oakwood Village through the gate.'
   if (action === 'rest') return 'Rested in Oakwood Village. Health restored.'
   return null
 }

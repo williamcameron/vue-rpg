@@ -30,28 +30,24 @@
 
     <div class="dashboard">
       <section class="world" aria-labelledby="location-heading">
-        <div v-if="game.location === 'Village'" class="movement-area" tabindex="0"
-             aria-label="Village movement" @keydown="handleMovementKey">
-          <VillageMap :position="game.position" />
-          <p class="movement-help">Focus this area and use arrow keys or WASD, or tap a direction.</p>
-          <div class="movement-controls" role="group" aria-label="Move around village">
+        <div class="movement-area" tabindex="0"
+             :aria-label="game.location === 'Village' ? 'Village movement' : 'Forest movement'" @keydown="handleMovementKey">
+          <VillageMap :position="game.position" :location="game.location" :enemy="game.enemy" />
+          <p class="movement-help">{{ game.enemy ? 'Defeat the goblin or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
+          <div class="movement-controls" role="group" aria-label="Move around region">
             <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
-                    class="secondary" :disabled="!game.hp" @click="move(direction)">
+                    class="secondary" :disabled="!game.hp || !!game.enemy" @click="move(direction)">
               {{ direction }}
             </button>
           </div>
           <p class="movement-status" role="status">{{ movementStatus }}</p>
-        </div>
-        <div v-else class="world-art forest" aria-hidden="true">
-          <span>🌲</span>
-          <span v-if="game.enemy" class="encounter-icon">👺</span>
         </div>
         <div class="world-content">
           <div class="world-heading">
             <h2 id="location-heading">{{ game.location === 'Village' ? 'Oakwood Village' : 'Whispering Forest' }}</h2>
             <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
           </div>
-          <p class="scene-status" role="status">{{ !game.hp ? 'You were defeated. Return to the village to recover.' : game.enemy ? 'A goblin approaches! Health: ' + game.enemy + '/9' : game.location === 'Forest' ? 'The path is clear. Explore again or return home.' : 'A safe place to recover before your next adventure.' }}</p>
+          <p class="scene-status" role="status">{{ !game.hp ? 'You were defeated. Return to the village to recover.' : game.enemy ? 'A goblin approaches! Health: ' + game.enemy + '/9' : game.location === 'Forest' ? 'The path is clear. Explore again or walk to the gate to return.' : 'A safe place to recover before your next adventure. Enter the forest from the marked gate.' }}</p>
           <section v-if="game.location === 'Village'" class="villagers" aria-labelledby="villagers-heading">
             <h3 id="villagers-heading">Meet the villagers</h3>
             <p class="muted">Walk to a tile next to a marked villager to talk.</p>
@@ -64,8 +60,9 @@
             <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
           </section>
           <div class="actions">
-            <button :disabled="!game.hp || !!game.enemy" @click="act('explore')">Explore forest</button>
-            <button :disabled="!game.hp || !game.enemy" @click="act('attack')">Attack goblin</button>
+            <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : 'Explore forest' }}</button>
+            <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">Attack goblin</button>
+            <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
         </div>
@@ -112,6 +109,7 @@
 
 <script>
 import { gameState } from '../gameState.js'
+import rules from '../game.js'
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
 
@@ -123,7 +121,9 @@ export default {
   },
   computed: {
     game() { return this.session.game },
-    saveStatus() { return this.session.saveStatus }
+    saveStatus() { return this.session.saveStatus },
+    canExplore() { return rules.canExplore(this.game) },
+    canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
@@ -144,7 +144,7 @@ export default {
       }
     },
     handleMovementKey(event) {
-      if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !this.game.hp) return
+      if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !this.game.hp || this.game.enemy) return
       const keys = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' }
       const key = event.key.toLowerCase()
       if (!Object.hasOwn(keys, key)) return
@@ -242,25 +242,6 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .movement-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
 .movement-controls button { min-width: 44px; text-transform: capitalize; }
 .movement-status { min-height: 1.4em; margin: 0 14px 12px; color: #e9d39d; font-size: .85rem; }
-.world-art {
-  min-height: 195px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  background: radial-gradient(ellipse at 15% 100%, #4d6440 0 34%, transparent 35%),
-    radial-gradient(ellipse at 85% 100%, #354d37 0 40%, transparent 41%),
-    linear-gradient(155deg, #b7bba0, #6e9168 60%, #405e48);
-  font-size: clamp(4rem, 10vw, 6rem);
-  line-height: 1;
-  border-bottom: 1px solid var(--border);
-}
-.world-art.forest {
-  background: radial-gradient(ellipse at 9% 100%, #30533d 0 37%, transparent 38%),
-    radial-gradient(ellipse at 90% 100%, #1d3a2d 0 42%, transparent 43%),
-    linear-gradient(155deg, #7d9c80, #466c53 55%, #253e32);
-}
-.encounter-icon { font-size: clamp(2.5rem, 7vw, 4rem); }
 .world-content, .log-panel, .kit { padding: 20px; }
 .side-panel { display: grid; gap: 16px; min-width: 0; }
 .items { list-style: none; margin: 12px 0; padding: 0; }
@@ -302,7 +283,6 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard { grid-template-columns: 1fr; }
-  .world-art { min-height: 165px; }
 }
 @media (max-width: 480px) {
   .stats { gap: 8px; }

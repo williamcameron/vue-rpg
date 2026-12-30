@@ -1,4 +1,4 @@
-import { villageTileAt, villageDisplayPosition } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 
@@ -33,22 +33,32 @@ export default {
   },
   load(raw) { return this.decode(raw)?.game ?? this.fresh() },
   move(s, direction) {
-    if (s.location !== 'Village' || !s.hp || s.enemy) return false
+    if (!s.hp || s.enemy) return false
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
     if (!Object.hasOwn(offsets, direction)) return false
     const [dx, dy] = offsets[direction]
-    const start = villageDisplayPosition(s.position)
+    const start = regionDisplayPosition(s.location, s.position)
     const x = start.x + dx, y = start.y + dy
-    if (!villageTileAt(x, y)?.walkable) return false
+    if (!regionTileAt(s.location, x, y)?.walkable) return false
     s.position = { x, y }
     return true
   },
+  canExplore(s) {
+    return s.hp > 0 && !s.enemy && (s.location === 'Forest' || (s.location === 'Village' && atRegionGate(s.location, s.position)))
+  },
   explore(s) {
-    if (s.hp > 0 && !s.enemy) {
-      if (s.location !== 'Forest') s.position = { x: 0, y: 0 }
-      s.location = 'Forest'
-      s.enemy = 9
-    }
+    if (!this.canExplore(s)) return
+    if (s.location === 'Village') s.position = { x: 0, y: 0 }
+    s.location = 'Forest'
+    s.enemy = 9
+  },
+  canLeave(s) {
+    return s.location === 'Forest' && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
+  },
+  leave(s) {
+    if (!this.canLeave(s)) return
+    s.location = 'Village'
+    s.position = { x: 0, y: 0 }
   },
   attack(s) {
     if (!s.enemy || !s.hp) return

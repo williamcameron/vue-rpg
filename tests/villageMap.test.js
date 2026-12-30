@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue } from '../src/villageMap.js'
+import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue, forestRows, regionTileAt, regionDisplayPosition, atRegionGate } from '../src/villageMap.js'
 
 test('village layout is rectangular, has known terrain and a walkable spawn', () => {
   assert.equal(villageRows.length, 6)
@@ -85,4 +85,32 @@ test('dialogue rejects unknown NPCs, combat, defeat and other regions', () => {
   game.enemy = 0
   game.location = 'Forest'
   assert.equal(villageDialogue(game, 'elder'), null)
+})
+
+test('forest layout is rectangular and reachable from the gate; movement respects every obstacle and edge', () => {
+  const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+  const visited = new Set()
+  const queue = [{x: 0, y: 0}]
+  while (queue.length) {
+    const {x, y} = queue.pop()
+    const key = x + ',' + y
+    if (visited.has(key)) continue
+    visited.add(key)
+    for (const [direction, [dx, dy]] of Object.entries(offsets)) {
+      const game = {...rules.fresh(), location: 'Forest', position: {x, y}}
+      const next = {x: x + dx, y: y + dy}
+      const walkable = villageTiles[forestRows[next.y]?.[next.x]]?.walkable === true
+      assert.equal(rules.move(game, direction), walkable)
+      assert.deepEqual(game.position, walkable ? next : {x, y})
+      if (walkable) queue.push(next)
+    }
+  }
+  assert.ok(forestRows.every(row => row.length === forestRows[0].length))
+  assert.equal(visited.size, forestRows.join('').split('').filter(tile => villageTiles[tile].walkable).length)
+  assert.equal(regionTileAt('Forest', 2, 0).walkable, false)
+  assert.equal(regionTileAt('unknown', 0, 0), null)
+  assert.deepEqual(regionDisplayPosition('Forest', {x: 2, y: 0}), {x: 0, y: 0})
+  assert.equal(atRegionGate('Forest', {x: 0, y: 0}), true)
+  assert.equal(atRegionGate('Forest', {x: 1, y: 0}), false)
+  assert.equal(atRegionGate('unknown', {x: 0, y: 0}), false)
 })
