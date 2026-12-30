@@ -71,9 +71,19 @@
       </aside>
     </div>
 
-    <footer class="adventure-footer">
-      <button class="reset secondary" @click="reset">Reset adventure</button>
-    </footer>
+    <section class="save-panel" aria-labelledby="save-heading">
+      <div>
+        <h2 id="save-heading">Save management</h2>
+        <p class="muted">Download a backup of your current progress or restore a previous save. Export before importing or resetting.</p>
+      </div>
+      <div class="save-actions">
+        <button class="secondary" @click="downloadSave">Download backup</button>
+        <button class="secondary" @click="$refs.saveFile.click()">Import backup</button>
+        <input ref="saveFile" type="file" accept=".json,application/json" hidden @change="importSave">
+        <button class="reset secondary" @click="reset">Reset adventure</button>
+      </div>
+      <p v-if="fileMessage" class="file-message" role="status">{{ fileMessage }}</p>
+    </section>
   </div>
 </template>
 
@@ -83,7 +93,7 @@ import { gameState } from '../gameState.js'
 export default {
   name: 'home',
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0 }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '' }
   },
   computed: {
     game() { return this.session.game },
@@ -96,10 +106,50 @@ export default {
       if (this.events.length > 10) this.events.pop()
     },
     act(action) {
+      this.fileMessage = ''
       this.record(gameState.act(action))
+    },
+    downloadSave() {
+      this.fileMessage = ''
+      try {
+        const url = URL.createObjectURL(new Blob([gameState.exportSave()], { type: 'application/json' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = 'oakwood-chronicles-save.json'
+        document.body.appendChild(link)
+        try {
+          link.click()
+          this.fileMessage = 'Backup download requested.'
+        } finally {
+          link.remove()
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }
+      } catch (_) {
+        this.fileMessage = 'Could not download the backup. Please try again.'
+      }
+    },
+    async importSave(event) {
+      const file = event.target.files[0]
+      event.target.value = ''
+      if (!file) return
+      this.fileMessage = ''
+      if (file.size > 1024 * 1024) {
+        this.fileMessage = 'Choose a save file no larger than 1 MiB.'
+        return
+      }
+      try {
+        if (gameState.importSave(await file.text(), () => window.confirm('Replace your current adventure with this backup?'))) {
+          this.events = []
+          this.record('Adventure restored from a backup.')
+        }
+        this.fileMessage = gameState.state.saveStatus
+      } catch (_) {
+        this.fileMessage = 'Could not read that file. Choose a readable JSON save.'
+      }
     },
     reset() {
       if (window.confirm('Reset all adventure progress?')) {
+        this.fileMessage = ''
         gameState.reset()
         this.events = []
         this.record('Adventure reset. A new journey begins.')
@@ -128,7 +178,7 @@ progress::-webkit-progress-bar { background: #38473d; border-radius: 8px; }
 progress::-webkit-progress-value { background: #a5c77f; border-radius: 8px; }
 progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .dashboard { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.world, .log-panel, .kit { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+.world, .log-panel, .kit, .save-panel { min-width: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
 .world { overflow: hidden; }
 .world-art {
   min-height: 195px;
@@ -173,8 +223,11 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .events li { padding: 11px 0 11px 12px; border-left: 2px solid #68875e; color: #d7e2d7; font-size: .9rem; overflow-wrap: anywhere; }
 .events li + li { border-top: 1px solid var(--border); }
 .events li:first-child { border-left-color: #e9d39d; color: #f2f4e9; }
-.adventure-footer { margin-top: 20px; display: flex; justify-content: flex-end; }
-.reset { font-size: .9rem; }
+.save-panel { margin-top: 20px; padding: 20px; display: grid; gap: 14px; }
+.save-panel .muted { margin: 8px 0 0; }
+.save-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.reset { border-color: #b97869; color: #ffcdc1; }
+.file-message { margin: 0; color: var(--muted); font-size: .9rem; }
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard { grid-template-columns: 1fr; }
@@ -184,6 +237,7 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .stats { gap: 8px; }
   .stat, .world-content, .log-panel, .kit { padding: 14px; }
   .actions { display: grid; grid-template-columns: 1fr; }
-  .adventure-footer button { width: 100%; }
+  .save-panel { padding: 14px; }
+  .save-actions { display: grid; grid-template-columns: 1fr; }
 }
 </style>

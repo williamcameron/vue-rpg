@@ -30,38 +30,40 @@ export function createGameState(getStorage = () => window.localStorage) {
     state.saveStatus = 'Storage unavailable. Progress will not persist.'
   }
 
-  function save(reset = false) {
+  function save(nextGame = state.game, reset = false) {
     try {
       const storage = getStorage()
       const current = storage.getItem(key)
       if (current !== (lastRaw ?? null)) {
         state.saveStatus = 'Save changed elsewhere or could not be read. Reload to avoid overwriting it.'
-        return
+        return false
       }
       const corrupt = current !== null && !rules.decode(current)
       if (corrupt) {
         const recovery = storage.getItem(recoveryKey)
         if (recovery !== null && recovery !== current) {
           state.saveStatus = 'Another recovery copy exists. Original save left intact; progress is not saved.'
-          return
+          return false
         }
         storage.setItem(recoveryKey, current)
       } else if (current !== null && !reset) {
         storage.setItem(backupKey, current)
       }
-      const next = JSON.stringify(state.game)
+      const next = JSON.stringify(nextGame)
       storage.setItem(key, next)
       lastRaw = next
       if (reset) {
         try { storage.setItem(backupKey, next) }
         catch (_) {
           state.saveStatus = 'Reset saved, but the previous backup could not be replaced.'
-          return
+          return true
         }
       }
       state.saveStatus = corrupt ? 'Progress saved. Original invalid save preserved in a recovery copy.' : 'Progress saved on this device.'
+      return true
     } catch (_) {
       state.saveStatus = 'Unable to save progress. Any existing save was left intact.'
+      return false
     }
   }
 
@@ -75,9 +77,27 @@ export function createGameState(getStorage = () => window.localStorage) {
       if (JSON.stringify(state.game) !== previous) save()
       return describeAction(action, before, state.game)
     },
+    exportSave() {
+      return JSON.stringify(state.game, null, 2)
+    },
+    importSave(raw, confirmReplace) {
+      const decoded = rules.decode(raw)
+      if (!decoded) {
+        state.saveStatus = 'Import rejected. Choose a valid Oakwood Chronicles save in version 1 or 2.'
+        return false
+      }
+      if (!confirmReplace()) {
+        state.saveStatus = 'Import cancelled. Your adventure was not changed.'
+        return false
+      }
+      if (!save(decoded.game)) return false
+      state.game = decoded.game
+      state.saveStatus = 'Backup imported. ' + state.saveStatus
+      return true
+    },
     reset() {
       state.game = rules.fresh()
-      save(true)
+      save(state.game, true)
     }
   }
 }
