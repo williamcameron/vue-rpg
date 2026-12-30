@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Explore the walkable Whispering Forest map and travel through marked region gates while retaining the existing encounter, recovery and save behavior (roadmap [#92](https://github.com/williamcameron/vue-rpg/issues/92)).
+
 - Meet Elder Mira and Merchant Bram at marked village buildings, with nearby dialogue prompts and conversations in the adventure log (roadmap [#91](https://github.com/williamcameron/vue-rpg/issues/91)).
 
 - Show movement feedback when paths are blocked and verify collision at every village tile and map edge (roadmap [#90](https://github.com/williamcameron/vue-rpg/issues/90)).

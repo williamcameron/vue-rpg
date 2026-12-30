@@ -4,10 +4,11 @@
     <p>A local, single-player fantasy RPG. Begin in Oakwood Village, venture into the Whispering Forest and build your fortune one encounter at a time.</p>
     <section>
       <h2>How to play</h2>
-      <p>In Oakwood Village, focus the map movement area and use arrow keys or WASD, or tap the direction buttons. Trees, buildings and the well block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
+      <p>In Oakwood Village or Whispering Forest, focus the map movement area and use arrow keys or WASD, or tap the direction buttons. Trees, buildings and the well block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
       <ol>
-        <li><strong>Explore forest:</strong> encounter a goblin with 9 health.</li>
+        <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter to encounter a goblin with 9 health. After battle, explore the forest map or start another encounter.</li>
         <li><strong>Attack goblin:</strong> deal 3 damage. A surviving goblin strikes back for 2 damage.</li>
+        <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return without restoring health. You cannot travel through the gate during combat or after defeat.</li>
         <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to 20. You can do this even after defeat.</li>
       </ol>
       <p>Each victory earns 3 gold and 5 XP. Explore again to find another encounter.</p>

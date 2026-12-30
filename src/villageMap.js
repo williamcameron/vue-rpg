@@ -1,4 +1,4 @@
-// Terrain symbols are the single source for the village layout.
+// Terrain symbols are the single source for both region layouts.
 export const villageRows = [
   'pgttggttg',
   'pgcggiggg',
@@ -7,6 +7,17 @@ export const villageRows = [
   'gcggpggsg',
   'ttggppptt'
 ]
+
+export const forestRows = [
+  'pptttgttg',
+  'gptggggtg',
+  'gpppppgpg',
+  'tttggpggg',
+  'gggggptgg',
+  'ttgggpppg'
+]
+
+export const regionRows = { Village: villageRows, Forest: forestRows }
 
 export const villageTiles = {
   p: { kind: 'path', label: 'Path', icon: '', walkable: true },
@@ -18,13 +29,27 @@ export const villageTiles = {
   s: { kind: 'building', label: 'Workshop', icon: '🛖', walkable: false }
 }
 
+export function regionTileAt(location, x, y) {
+  if (!Object.hasOwn(regionRows, location) || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0) return null
+  return villageTiles[regionRows[location][y]?.[x]] ?? null
+}
+
+export function regionDisplayPosition(location, position) {
+  return regionTileAt(location, position?.x, position?.y)?.walkable ? position : { x: 0, y: 0 }
+}
+
+export function atRegionGate(location, position) {
+  if (!Object.hasOwn(regionRows, location)) return false
+  const { x, y } = regionDisplayPosition(location, position)
+  return x === 0 && y === 0
+}
+
 export function villageTileAt(x, y) {
-  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0) return null
-  return villageTiles[villageRows[y]?.[x]] ?? null
+  return regionTileAt('Village', x, y)
 }
 
 export function villageDisplayPosition(position) {
-  return villageTileAt(position?.x, position?.y)?.walkable ? position : { x: 0, y: 0 }
+  return regionDisplayPosition('Village', position)
 }
 
 export const villageNpcs = [

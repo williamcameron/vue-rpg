@@ -129,3 +129,30 @@ test('failed import does not replace the current adventure; export works without
   assert.equal(offline.importSave(replacement, () => true), false)
   assert.equal(offline.state.game.enemy, 9)
 })
+
+test('forest map and position persist; rejected gate transitions do not write', () => {
+  const { data, writes, storage } = fixture([])
+  const session = createGameState(() => storage)
+  session.move('right')
+  const before = writes.length
+  assert.equal(session.act('explore'), null)
+  assert.equal(writes.length, before)
+  session.move('left')
+  assert.ok(session.act('explore'))
+  session.act('attack'); session.act('attack'); session.act('attack')
+  assert.equal(session.move('right'), true)
+  const reloaded = createGameState(() => storage)
+  assert.equal(reloaded.state.game.location, 'Forest')
+  assert.deepEqual(reloaded.state.game.position, {x: 1, y: 0})
+  const atPosition = data.get(key)
+  const steps = writes.length
+  assert.equal(reloaded.act('leave'), null)
+  assert.equal(writes.length, steps)
+  assert.equal(data.get(key), atPosition)
+  reloaded.move('left')
+  assert.equal(reloaded.act('leave'), 'Returned to Oakwood Village through the gate.')
+  const returned = createGameState(() => storage).state.game
+  assert.equal(returned.location, 'Village')
+  assert.deepEqual(returned.position, {x: 0, y: 0})
+  assert.equal(returned.hp, 16)
+})
