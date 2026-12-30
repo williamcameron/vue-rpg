@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Add Defend, Use healing potion and Flee to forest encounters, with adventure log feedback (roadmap [#94](https://github.com/williamcameron/vue-rpg/issues/94)).
+
 - Introduce five forest enemies, marked encounter sites and enemy-specific combat feedback while preserving existing goblin saves (roadmap [#93](https://github.com/williamcameron/vue-rpg/issues/93)).
 
 - Explore the walkable Whispering Forest map and travel through marked region gates while retaining the existing encounter, recovery and save behavior (roadmap [#92](https://github.com/williamcameron/vue-rpg/issues/92)).

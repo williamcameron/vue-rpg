@@ -85,3 +85,30 @@ test('successful village movement persists and blocked movement does not write',
   assert.equal(session.move('right'), false)
   assert.equal(writes, previous)
 })
+
+test('combat turns persist potion use and ignore blocked actions', () => {
+  const data = new Map()
+  let writes = 0
+  const storage = {
+    getItem(key) { return data.get(key) ?? null },
+    setItem(key, value) { writes++; data.set(key, value) }
+  }
+  const session = createGameState(() => storage)
+  assert.equal(session.act('potion'), null)
+  assert.equal(writes, 0)
+  session.act('explore')
+  const encounterWrites = writes
+  assert.equal(session.act('potion'), null)
+  assert.equal(writes, encounterWrites)
+  assert.equal(session.act('defend'), 'You defended and took 1 damage.')
+  assert.equal(session.act('potion'), 'You used a healing potion. After the enemy strike, you have 18 health.')
+  const reloaded = createGameState(() => storage)
+  assert.equal(reloaded.state.game.hp, 18)
+  assert.equal(reloaded.state.game.enemy, 9)
+  assert.equal(reloaded.state.game.inventory['healing-potion'], 0)
+  const potionWrites = writes
+  assert.equal(reloaded.act('potion'), null)
+  assert.equal(writes, potionWrites)
+  assert.equal(reloaded.act('flee'), 'You fled the encounter.')
+  assert.equal(createGameState(() => storage).state.game.enemyId, null)
+})
