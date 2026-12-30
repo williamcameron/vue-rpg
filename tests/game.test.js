@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
 import { describeAction } from '../src/adventureLog.js'
+import { enemyTypes, enemyById, forestEncounters, forestEnemyAt } from '../src/enemies.js'
+import { regionTileAt } from '../src/villageMap.js'
 test('combat rewards once, recovery and defeat', () => {
   const s = rules.fresh()
   rules.explore(s)
@@ -86,8 +88,10 @@ test('region gates validate transitions, preserve combat behavior and reset posi
   assert.equal(s.location, 'Forest')
   rules.explore(s)
   assert.deepEqual(s.position, { x: 1, y: 0 })
-  rules.attack(s); rules.attack(s); rules.attack(s)
+  assert.equal(s.enemy, 0)
   rules.move(s, 'left')
+  rules.explore(s)
+  rules.attack(s); rules.attack(s); rules.attack(s)
   const hp = s.hp
   rules.leave(s)
   assert.equal(s.location, 'Village')
@@ -142,4 +146,56 @@ test('village movement respects terrain, boundaries and encounter state', () => 
   s.position = { x: 999, y: 999 }
   assert.equal(rules.move(s, 'right'), true)
   assert.deepEqual(s.position, { x: 1, y: 0 })
+})
+
+test('five forest encounter sites are unique and walkable, and only start a battle at that site', () => {
+  assert.equal(enemyTypes.length, 5)
+  assert.equal(new Set(enemyTypes.map(enemy => enemy.id)).size, 5)
+  assert.equal(new Set(forestEncounters.map(site => site.x + ',' + site.y)).size, 5)
+  for (const site of forestEncounters) {
+    const enemy = enemyById(site.enemyId)
+    assert.ok(enemy)
+    assert.equal(regionTileAt('Forest', site.x, site.y).walkable, true)
+    assert.equal(forestEnemyAt(site.x, site.y), enemy)
+    const game = {...rules.fresh(), location: 'Forest', position: {x: site.x, y: site.y}}
+    const before = {...game}
+    rules.explore(game)
+    assert.equal(game.enemyId, enemy.id)
+    assert.equal(game.enemy, enemy.maxHp)
+    assert.equal(describeAction('explore', before, game), 'A ' + enemy.name.toLowerCase() + ' appeared in Whispering Forest.')
+    rules.attack(game)
+    assert.equal(game.enemy, enemy.maxHp - 3)
+    assert.equal(game.hp, 20 - enemy.damage)
+    const active = JSON.stringify(game)
+    rules.explore(game)
+    assert.equal(JSON.stringify(game), active)
+    assert.deepEqual(rules.decode(active).game, game)
+    while (game.enemy && game.hp) rules.attack(game)
+    assert.equal(game.enemyId, null)
+    assert.equal(game.gold, 3)
+    assert.equal(game.xp, 5)
+  }
+  const game = {...rules.fresh(), location: 'Forest', position: {x: 1, y: 0}}
+  assert.equal(rules.canExplore(game), false)
+  rules.explore(game)
+  assert.equal(game.enemy, 0)
+})
+
+test('old enemy health migrates to goblin identity; invalid enemy IDs and health are rejected', () => {
+  const game = rules.fresh()
+  rules.explore(game)
+  rules.attack(game)
+  const {enemyId, ...legacy} = game
+  assert.equal(enemyId, 'goblin')
+  assert.equal(rules.decode(JSON.stringify(legacy)).game.enemyId, 'goblin')
+  assert.equal(rules.decode(JSON.stringify({...legacy, version: 1})).game.enemyId, 'goblin')
+  for (const invalid of [
+    {...game, enemyId: 'unknown'}, {...game, enemyId: 'constructor'},
+    {...game, enemyId: null}, {...game, enemyId: 'goblin', enemy: 10},
+    {...game, enemy: 0}, {...game, location: 'Village'}
+  ]) assert.equal(rules.decode(JSON.stringify(invalid)), null)
+  const beetle = {...game, enemyId: 'stone-beetle', enemy: 12}
+  assert.deepEqual(rules.decode(JSON.stringify(beetle)).game, beetle)
+  rules.rest(beetle)
+  assert.equal(beetle.enemyId, null)
 })

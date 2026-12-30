@@ -3,7 +3,7 @@
     <header class="page-heading">
       <div>
         <h1>Your adventure</h1>
-        <p>Explore the forest, defeat goblins and return to safety.</p>
+        <p>Explore the forest, face its creatures and return to safety.</p>
       </div>
       <p class="save-status" role="status">{{ saveStatus }}</p>
     </header>
@@ -32,8 +32,8 @@
       <section class="world" aria-labelledby="location-heading">
         <div class="movement-area" tabindex="0"
              :aria-label="game.location === 'Village' ? 'Village movement' : 'Forest movement'" @keydown="handleMovementKey">
-          <VillageMap :position="game.position" :location="game.location" :enemy="game.enemy" />
-          <p class="movement-help">{{ game.enemy ? 'Defeat the goblin or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
+          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" />
+          <p class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
           <div class="movement-controls" role="group" aria-label="Move around region">
             <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
                     class="secondary" :disabled="!game.hp || !!game.enemy" @click="move(direction)">
@@ -47,7 +47,11 @@
             <h2 id="location-heading">{{ game.location === 'Village' ? 'Oakwood Village' : 'Whispering Forest' }}</h2>
             <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
           </div>
-          <p class="scene-status" role="status">{{ !game.hp ? 'You were defeated. Return to the village to recover.' : game.enemy ? 'A goblin approaches! Health: ' + game.enemy + '/9' : game.location === 'Forest' ? 'The path is clear. Explore again or walk to the gate to return.' : 'A safe place to recover before your next adventure. Enter the forest from the marked gate.' }}</p>
+          <p class="scene-status" role="status">{{ sceneStatus }}</p>
+          <div v-if="activeEnemy && game.hp" class="enemy-health">
+            <span aria-hidden="true">{{ activeEnemy.icon }}</span>
+            <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
+          </div>
           <section v-if="game.location === 'Village'" class="villagers" aria-labelledby="villagers-heading">
             <h3 id="villagers-heading">Meet the villagers</h3>
             <p class="muted">Walk to a tile next to a marked villager to talk.</p>
@@ -60,8 +64,8 @@
             <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
           </section>
           <div class="actions">
-            <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : 'Explore forest' }}</button>
-            <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">Attack goblin</button>
+            <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore forest' }}</button>
+            <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
             <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
@@ -110,6 +114,7 @@
 <script>
 import { gameState } from '../gameState.js'
 import rules from '../game.js'
+import { enemyById } from '../enemies.js'
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
 
@@ -122,6 +127,14 @@ export default {
   computed: {
     game() { return this.session.game },
     saveStatus() { return this.session.saveStatus },
+    activeEnemy() { return this.game.enemy ? enemyById(this.game.enemyId) : null },
+    availableEnemy() { return rules.encounterAt(this.game) },
+    sceneStatus() {
+      if (!this.game.hp) return 'You were defeated. Return to the village to recover.'
+      if (this.activeEnemy) return this.activeEnemy.name + ' approaches! Health: ' + this.game.enemy + '/' + this.activeEnemy.maxHp
+      if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
+      return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
+    },
     canExplore() { return rules.canExplore(this.game) },
     canLeave() { return rules.canLeave(this.game) }
   },
@@ -261,6 +274,11 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .villager-list li div { min-width: 0; }
 .villager-list span.muted { display: block; font-size: .8rem; margin-top: 3px; }
 .dialogue { margin: 6px 0 0; padding: 12px; background: #283d2e; border-left: 3px solid #e9d39d; color: #f2f4e9; font-size: .9rem; overflow-wrap: anywhere; }
+.enemy-health { display: flex; align-items: center; gap: 12px; margin: -10px 0 18px; padding: 10px 14px; border: 1px solid #b97869; border-radius: 8px; background: #3c2c27; }
+.enemy-health span { font-size: 1.7rem; }
+.enemy-health progress { margin: 0; accent-color: #e4a28d; }
+.enemy-health progress::-webkit-progress-value { background: #e4a28d; }
+.enemy-health progress::-moz-progress-bar { background: #e4a28d; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 button { min-height: 44px; padding: 11px 15px; border: 1px solid transparent; border-radius: 8px; background: #dce9b6; color: #14221a; font: inherit; font-weight: 700; cursor: pointer; }
 button:hover:not(:disabled) { background: #f0f4ce; }
