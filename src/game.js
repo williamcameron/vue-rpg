@@ -1,3 +1,5 @@
+import { villageRows, villageTiles, villageDisplayPosition } from './villageMap.js'
+
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 
 export default {
@@ -30,6 +32,17 @@ export default {
     } catch (_) { return null }
   },
   load(raw) { return this.decode(raw)?.game ?? this.fresh() },
+  move(s, direction) {
+    if (s.location !== 'Village' || !s.hp || s.enemy) return false
+    const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+    if (!Object.hasOwn(offsets, direction)) return false
+    const [dx, dy] = offsets[direction]
+    const start = villageDisplayPosition(s.position)
+    const x = start.x + dx, y = start.y + dy
+    if (!villageTiles[villageRows[y]?.[x]]?.walkable) return false
+    s.position = { x, y }
+    return true
+  },
   explore(s) {
     if (s.hp > 0 && !s.enemy) {
       if (s.location !== 'Forest') s.position = { x: 0, y: 0 }
