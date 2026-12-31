@@ -287,3 +287,89 @@ test('equipment changes save once, preserve inventory and reject blocked changes
   assert.equal(reloaded.equip('weapon', null), 'Unequipped weapon.')
   assert.equal(createGameState(() => storage).state.game.equipment.weapon, null)
 })
+
+test('noncombat potion saves health and quantity together, never uses a missing potion on reload', () => {
+  const start = { ...rules.fresh(), location: 'Forest', position: { x: 1, y: 0 }, hp: 15 }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.act('potion'), 'You used a healing potion and recovered 5 health.')
+  assert.deepEqual(writes, [backupKey, key])
+  const expected = { ...start, hp: 20, inventory: { ...start.inventory, 'healing-potion': 0 } }
+  assert.deepEqual(JSON.parse(data.get(key)), expected)
+  const reloaded = createGameState(() => storage)
+  assert.deepEqual(reloaded.state.game, expected)
+  assert.equal(reloaded.act('potion'), null)
+  reloaded.act('explore') // not an encounter tile
+  assert.equal(writes.length, 2)
+})
+
+test('merchant transactions persist inventory and gold together; invalid trades never write', () => {
+  const start = { ...rules.fresh(), position: { x: 6, y: 4 }, gold: 10 }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.trade('sell', 'wooden-sword'), null)
+  assert.equal(writes.length, 0)
+  assert.equal(session.trade('buy', 'healing-potion', 2), 'Bought 2 × healing potion for 8 gold.')
+  assert.deepEqual(writes, [backupKey, key])
+  const saved = JSON.parse(data.get(key))
+  assert.equal(saved.gold, 2)
+  assert.equal(saved.inventory['healing-potion'], 3)
+  const reloaded = createGameState(() => storage)
+  assert.deepEqual(reloaded.state.game, saved)
+  assert.equal(reloaded.trade('buy', 'healing-potion'), null)
+  assert.equal(writes.length, 2)
+  assert.equal(reloaded.trade('sell', 'healing-potion'), 'Sold 1 × healing potion for 2 gold.')
+  const after = createGameState(() => storage).state.game
+  assert.equal(after.gold, 4)
+  assert.equal(after.inventory['healing-potion'], 2)
+  assert.deepEqual(writes, [backupKey, key, backupKey, key])
+})
+
+test('inn saves payment and restored health together and does not charge twice on reload', () => {
+  const start = { ...rules.fresh(), hp: 5, gold: 6, position: { x: 5, y: 2 } }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.act('healAtInn'), 'Restored 15 health at the inn for 3 gold.')
+  assert.deepEqual(writes, [backupKey, key])
+  const saved = JSON.parse(data.get(key))
+  assert.deepEqual(saved, { ...start, hp: 20, gold: 3 })
+  const restored = createGameState(() => storage)
+  assert.deepEqual(restored.state.game, saved)
+  assert.equal(restored.act('healAtInn'), null)
+  assert.equal(writes.length, 2)
+})
+
+test('quest progress, delivery and claim persist with their corresponding gold and inventory changes', () => {
+  const id = 'forest-supplies'
+  const start = { ...rules.fresh(), position: { x: 2, y: 2 } }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.questAction('accept', id), 'Quest accepted: Forest supplies.')
+  assert.deepEqual(writes, [backupKey, key])
+  session.act('rest')
+  session.act('explore')
+  session.act('attack'); session.act('attack'); session.act('attack')
+  const saved = JSON.parse(data.get(key))
+  assert.deepEqual(saved.quests[id].progress, [1, 0, 0])
+  const restored = createGameState(() => storage)
+  assert.equal(restored.questAction('accept', id), null)
+  assert.deepEqual(restored.state.game.quests[id].progress, [1, 0, 0])
+  const ready = { ...saved, location: 'Village', position: { x: 6, y: 4 },
+    inventory: { ...saved.inventory, 'moss-gel': 1 }, quests: { [id]: { progress: [1, 1, 0], claimed: false } } }
+  const deliveryFixture = fixture([[key, JSON.stringify(ready)]])
+  const delivery = createGameState(() => deliveryFixture.storage)
+  assert.equal(delivery.questAction('deliver', id, 2), 'Delivered moss gel.')
+  const delivered = JSON.parse(deliveryFixture.data.get(key))
+  assert.deepEqual(delivered.quests[id].progress, [1, 1, 1])
+  assert.equal(delivered.inventory['moss-gel'], 0)
+  assert.equal(delivery.questAction('deliver', id, 2), null)
+  assert.deepEqual(deliveryFixture.writes, [backupKey, key])
+  const claimFixture = fixture([[key, JSON.stringify({ ...delivered, position: { x: 2, y: 2 } })]])
+  const claim = createGameState(() => claimFixture.storage)
+  assert.equal(claim.questAction('claim', id), 'Quest claimed: Forest supplies. +6 gold.')
+  const after = createGameState(() => claimFixture.storage)
+  assert.equal(after.state.game.gold, delivered.gold + 6)
+  assert.equal(after.state.game.quests[id].claimed, true)
+  assert.equal(after.questAction('claim', id), null)
+  assert.deepEqual(claimFixture.writes, [backupKey, key])
+})

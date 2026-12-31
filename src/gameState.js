@@ -2,6 +2,8 @@ import { reactive, readonly } from 'vue'
 import rules from './game.js'
 import { describeAction } from './adventureLog.js'
 import { itemDefinitions } from './items.js'
+import { trade } from './merchant.js'
+import { questDefinitions, acceptQuest, deliverQuest, claimQuest } from './quests.js'
 
 const key = 'vue-rpg-save'
 const backupKey = key + '-backup'
@@ -71,12 +73,27 @@ export function createGameState(getStorage = () => window.localStorage) {
   return {
     state: readonly(state),
     act(action) {
-      if (!['explore', 'attack', 'defend', 'potion', 'flee', 'rest', 'leave'].includes(action)) return null
+      if (!['explore', 'attack', 'defend', 'potion', 'flee', 'rest', 'leave', 'healAtInn'].includes(action)) return null
       const before = { ...state.game, inventory: { ...state.game.inventory } }
       const previous = JSON.stringify(state.game)
       rules[action](state.game)
       if (JSON.stringify(state.game) !== previous) save()
       return describeAction(action, before, state.game)
+    },
+    questAction(action, id, index) {
+      let message
+      if (action === 'accept' && acceptQuest(state.game, id)) message = `Quest accepted: ${questDefinitions[id].title}.`
+      if (action === 'deliver' && deliverQuest(state.game, id, index)) message = `Delivered ${itemDefinitions[questDefinitions[id].objectives[index].target].name.toLowerCase()}.`
+      if (action === 'claim' && claimQuest(state.game, id)) message = `Quest claimed: ${questDefinitions[id].title}. +${questDefinitions[id].rewardGold} gold.`
+      if (!message) return null
+      save()
+      return message
+    },
+    trade(action, id, quantity = 1) {
+      const total = trade(state.game, action, id, quantity)
+      if (total === null) return null
+      save()
+      return `${action === 'buy' ? 'Bought' : 'Sold'} ${quantity} × ${itemDefinitions[id].name.toLowerCase()} for ${total} gold.`
     },
     equip(slot, id) {
       if (!rules.equip(state.game, slot, id)) return null

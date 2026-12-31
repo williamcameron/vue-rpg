@@ -1,9 +1,11 @@
-import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn } from './villageMap.js'
 import { enemyById, forestEnemyAt } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
+import { decodeQuests, recordVictory } from './quests.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 export const levelCap = 10
+export const innHealingCost = 3
 export const maxHp = level => 20 + 2 * (level - 1)
 const starterEquipment = () => ({ weapon: 'wooden-sword', armour: null, shield: null, accessory: null })
 const equipmentBonus = (equipment, stat) => equipmentSlots.reduce((total, slot) => total + (itemDefinitions[equipment[slot]]?.[stat] ?? 0), 0)
@@ -26,7 +28,7 @@ export default {
       version: 2, level: 1, hp: maxHp(1), gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
       inventory: { 'wooden-sword': 1, 'healing-potion': 1 },
-      equipment: starterEquipment()
+      equipment: starterEquipment(), quests: {}
     }
   },
   decode(raw) {
@@ -60,6 +62,11 @@ export default {
           !equipmentSlots.every(slot => Object.hasOwn(s.equipment, slot) && validEquipmentChoice(game.inventory, slot, s.equipment[slot]))) return null
         for (const slot of equipmentSlots) game.equipment[slot] = s.equipment[slot]
       } else if (!game.inventory['wooden-sword']) game.equipment.weapon = null
+      if (Object.hasOwn(s, 'quests')) {
+        const quests = decodeQuests(s.quests)
+        if (quests === null) return null
+        game.quests = quests
+      }
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
       // Defeated saves from earlier releases recover without changing earned rewards.
@@ -118,7 +125,11 @@ export default {
       s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + enemy.rewards.xp)
-      for (const [id, quantity] of Object.entries(enemy.rewards.loot)) addItem(s.inventory, id, quantity)
+      const gainedItems = {}
+      for (const [id, quantity] of Object.entries(enemy.rewards.loot)) {
+        if (addItem(s.inventory, id, quantity)) gainedItems[id] = quantity
+      }
+      recordVictory(s, enemy.id, gainedItems)
       advanceLevel(s)
     }
     if (!s.hp) this.rest(s)
@@ -130,17 +141,30 @@ export default {
     if (!s.hp) this.rest(s)
   },
   canUsePotion(s) {
-    return !!combatEnemy(s) && s.hp < maxHp(s.level) && s.inventory['healing-potion'] > 0
+    const quantity = s.inventory['healing-potion']
+    return s.hp > 0 && s.hp < maxHp(s.level) && (!s.enemy || !!combatEnemy(s)) &&
+      Number.isSafeInteger(quantity) && quantity > 0
   },
   potion(s) {
     if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
-    s.hp = Math.max(0, Math.min(maxHp(s.level), s.hp + 8) - retaliation(s, enemyById(s.enemyId)))
+    const enemy = combatEnemy(s)
+    s.hp = Math.min(maxHp(s.level), s.hp + itemDefinitions['healing-potion'].heal)
+    if (enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
     if (!s.hp) this.rest(s)
   },
   flee(s) {
     if (!combatEnemy(s)) return
     s.enemy = 0
     s.enemyId = null
+  },
+  canHealAtInn(s) {
+    return canTalkToNpc(s, villageInn) && s.hp < maxHp(s.level) &&
+      nonNegativeInteger(s.gold) && s.gold >= innHealingCost
+  },
+  healAtInn(s) {
+    if (!this.canHealAtInn(s)) return
+    s.gold -= innHealingCost
+    s.hp = maxHp(s.level)
   },
   rest(s) {
     s.location = 'Village'

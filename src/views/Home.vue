@@ -69,17 +69,35 @@
                 <div><strong>{{ npc.name }}</strong><span class="muted">Tile ({{ npc.x }}, {{ npc.y }}) · {{ !game.hp ? 'Recover first' : canTalk(npc) ? 'Nearby' : 'Move closer' }}</span></div>
                 <button class="secondary" :disabled="!canTalk(npc)" :aria-label="'Talk to ' + npc.name" @click="talk(npc)">Talk</button>
               </li>
+              <li>
+                <div><strong>Village inn</strong><span class="muted">Tile ({{ villageInn.x }}, {{ villageInn.y }}) · {{ !atInn ? 'Move closer' : game.hp === maximumHealth ? 'Health full' : game.gold < innHealingCost ? 'Not enough gold' : 'Restore health here' }}</span></div>
+                <button class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
+              </li>
             </ul>
             <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
+          </section>
+          <section v-if="atMerchant" class="villagers shop" aria-labelledby="shop-heading">
+            <h3 id="shop-heading">Merchant Bram’s shop</h3>
+            <p class="muted">{{ game.gold }} gold available. Trade one item at a time; unequip gear before selling your last copy.</p>
+            <ul class="shop-list">
+              <li v-for="(prices, item) in merchantPrices" :key="item">
+                <div><strong>{{ itemDefinitions[item].name }}</strong><small>{{ itemDefinitions[item].description }} · Owned: {{ game.inventory[item] ?? 0 }}</small></div>
+                <div class="trade-actions">
+                  <button v-if="prices.buy" class="secondary" :disabled="!canTrade('buy', item)" :aria-label="'Buy ' + itemDefinitions[item].name + ' for ' + prices.buy + ' gold'" @click="tradeItem('buy', item)">Buy · {{ prices.buy }}g</button>
+                  <button class="secondary" :disabled="!canTrade('sell', item)" :aria-label="'Sell ' + itemDefinitions[item].name + ' for ' + prices.sell + ' gold'" @click="tradeItem('sell', item)">Sell · {{ prices.sell }}g</button>
+                </div>
+              </li>
+            </ul>
+            <p class="trade-status" role="status">{{ tradeMessage }}</p>
           </section>
           <div class="actions">
             <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore forest' }}</button>
             <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
             <template v-if="activeEnemy && game.hp">
               <button class="secondary" @click="act('defend')">Defend</button>
-              <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
               <button class="secondary" @click="act('flee')">Flee</button>
             </template>
+            <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
             <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
@@ -87,6 +105,21 @@
       </section>
 
       <aside class="side-panel">
+        <section class="kit" aria-labelledby="quests-heading">
+          <h2 id="quests-heading">Quests</h2>
+          <article v-for="(quest, id) in questDefinitions" :key="id" class="quest">
+            <div class="world-heading"><h3>{{ quest.title }}</h3><span class="location-tag">{{ questStatus(id) }}</span></div>
+            <p class="muted">{{ quest.description }} Reward: {{ quest.rewardGold }} gold.</p>
+            <ul class="quest-objectives">
+              <li v-for="(objective, index) in quest.objectives" :key="index">
+                <span>{{ objective.label }}</span><strong>{{ game.quests[id]?.progress[index] ?? 0 }}/{{ objective.quantity }}</strong>
+                <button v-if="objective.type === 'deliver' && questStatus(id) === 'In progress' && (game.quests[id]?.progress[index] ?? 0) < objective.quantity" class="secondary" :disabled="!canDeliver(id, index)" @click="questAction('deliver', id, index)">Deliver</button>
+              </li>
+            </ul>
+            <button v-if="questStatus(id) === 'Available'" class="secondary" :disabled="!canAccept(id)" @click="questAction('accept', id)">Accept near {{ npcName(quest.giver) }}</button>
+            <button v-else-if="questStatus(id) === 'Complete'" class="secondary" :disabled="!canClaim(id)" @click="questAction('claim', id)">Claim near {{ npcName(quest.giver) }}</button>
+          </article>
+        </section>
         <section class="log-panel" aria-labelledby="log-heading">
           <h2 id="log-heading">Adventure log</h2>
           <p class="muted">Recent actions · not saved</p>
@@ -117,7 +150,7 @@
               <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }}<template v-if="equipmentSlots.some(slot => game.equipment[slot] === item)"> · Equipped</template> · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
             </li>
           </ul>
-          <p class="muted">Healing potions can be earned in battle and used during combat when injured.</p>
+          <p class="muted">Use healing potions when injured, in or out of combat. During combat the enemy strikes back.</p>
         </section>
       </aside>
     </div>
@@ -140,17 +173,19 @@
 
 <script>
 import { gameState } from '../gameState.js'
-import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold } from '../game.js'
+import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost } from '../game.js'
 import { enemyById } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
-import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
+import { villageNpcs, canTalkToNpc, villageDialogue, villageInn } from '../villageMap.js'
+import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
+import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest } from '../quests.js'
 
 export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
   },
   computed: {
     game() { return this.session.game },
@@ -168,11 +203,25 @@ export default {
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
+    atInn() { return canTalkToNpc(this.game, villageInn) },
+    canHealAtInn() { return rules.canHealAtInn(this.game) },
+    atMerchant() { return canVisitMerchant(this.game) },
     canExplore() { return rules.canExplore(this.game) },
     canUsePotion() { return rules.canUsePotion(this.game) },
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    questStatus(id) { return questStatus(this.game, id) },
+    npcName(id) { return this.villagers.find(npc => npc.id === id)?.name },
+    canAccept(id) { return canAcceptQuest(this.game, id) },
+    canDeliver(id, index) { return canDeliverQuest(this.game, id, index) },
+    canClaim(id) { return canClaimQuest(this.game, id) },
+    questAction(action, id, index) { this.record(gameState.questAction(action, id, index)) },
+    canTrade(action, id) { return tradeTotal(this.game, action, id) !== null },
+    tradeItem(action, id) {
+      this.tradeMessage = gameState.trade(action, id) ?? 'Trade unavailable.'
+      this.record(this.tradeMessage)
+    },
     gearOptions(slot) { return Object.keys(this.game.inventory).filter(id => validEquipmentChoice(this.game.inventory, slot, id)) },
     equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
@@ -183,6 +232,7 @@ export default {
       this.record(message)
     },
     move(direction) {
+      this.tradeMessage = ''
       this.fileMessage = ''
       if (gameState.move(direction)) {
         this.dialogue = ''
@@ -206,6 +256,7 @@ export default {
       if (this.events.length > 10) this.events.pop()
     },
     act(action) {
+      this.tradeMessage = ''
       this.dialogue = ''
       this.movementStatus = ''
       this.fileMessage = ''
@@ -242,6 +293,7 @@ export default {
       try {
         if (gameState.importSave(await file.text(), () => window.confirm('Replace your current adventure with this backup?'))) {
           this.dialogue = ''
+          this.tradeMessage = ''
           this.movementStatus = ''
           this.events = []
           this.record('Adventure restored from a backup.')
@@ -255,6 +307,7 @@ export default {
       if (window.confirm('Reset all adventure progress?')) {
         this.fileMessage = ''
         this.dialogue = ''
+        this.tradeMessage = ''
         this.movementStatus = ''
         gameState.reset()
         this.events = []
@@ -309,6 +362,19 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .villagers { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #15251e; }
 .villagers h3 { margin: 0 0 6px; font-family: Georgia, serif; color: #e9d39d; }
 .villagers .muted { margin: 0; }
+ .quest h3 { margin: 8px 0 0; font-size: 1rem; color: #e9d39d; }
+.quest-objectives { list-style: none; padding: 0; margin: 12px 0; }
+.quest-objectives li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.quest-objectives li span { flex: 1 1 140px; }
+.quest-objectives strong { color: #e9d39d; }
+.quest-objectives button { flex-basis: 100%; }
+.shop-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.shop-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.shop-list li > div:first-child { min-width: 0; flex: 1 1 190px; }
+.shop-list small { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
+.trade-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.trade-actions button { padding: 8px 10px; font-size: .85rem; }
+.trade-status { margin: 8px 0 0; min-height: 1.3em; color: #e9d39d; overflow-wrap: anywhere; }
 .villager-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .villager-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
 .villager-list li + li { border-top: 1px solid var(--border); }

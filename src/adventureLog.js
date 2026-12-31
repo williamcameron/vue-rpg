@@ -24,10 +24,13 @@ export function describeAction(action, before, after) {
     return `You defended and took ${before.hp - after.hp} damage.`
   }
   if (action === 'potion' && after.inventory['healing-potion'] < before.inventory['healing-potion']) {
-    return `You used a healing potion. After the enemy strike, you have ${after.hp} health.`
+    return before.enemy
+      ? `You used a healing potion. After the enemy strike, you have ${after.hp} health.`
+      : `You used a healing potion and recovered ${after.hp - before.hp} health.`
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
   if (action === 'leave' && before.location === 'Forest' && after.location === 'Village') return 'Returned to Oakwood Village through the gate.'
+  if (action === 'healAtInn' && after.hp > before.hp) return `Restored ${after.hp - before.hp} health at the inn for ${before.gold - after.gold} gold.`
   if (action === 'rest') return 'Rested in Oakwood Village. Health restored.'
   return null
 }
