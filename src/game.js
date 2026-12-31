@@ -3,6 +3,8 @@ import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged, guarded }
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet, citadelUnlocked, finalBossDefeated } from './quests.js'
 
+import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition } from './expeditions.js'
+import { intentFor, decodeTactics, nextTactics, attackModifier, tacticalRetaliation, intentLabels } from './tactics.js'
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
@@ -21,6 +23,20 @@ function advanceLevel(s) {
   while (s.level < levelCap && s.xp >= xpThreshold(s.level + 1)) s.level++
   // Keep the same amount of missing health; zero-health saves still need recovery.
   if (s.hp > 0) s.hp += maxHp(s.level) - maxHp(previousLevel)
+}
+export function combatPreview(s) {
+  const enemy = s.enemy > 0 ? enemyById(s.enemyId) : null
+  if (!enemy || !s.hp) return null
+  const intent = intentFor(s)
+  const attack = Math.max(1, attackDamage(s.level, s.equipment) + attackModifier(s) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
+  const afterAttack = Math.max(0, s.enemy - attack)
+  return {
+    label: intent ? intentLabels[intent] : 'Normal retaliation',
+    attack, damage: afterAttack ? tacticalRetaliation({ ...s, enemy: afterAttack }, retaliation({ ...s, enemy: afterAttack }, enemy), 'attack') : 0,
+    defend: tacticalRetaliation(s, retaliation(s, enemy), 'defend'),
+    potion: tacticalRetaliation(s, retaliation(s, enemy), 'potion'),
+    counter: s.tactics?.counter === true
+  }
 }
 const combatEnemy = s => s.hp > 0 && s.enemy > 0 ? enemyById(s.enemyId) : undefined
 
@@ -82,6 +98,16 @@ export default {
       if (game.location === 'Citadel' && !citadelUnlocked(game)) return null
       if (game.enemyId === 'goblin-chieftain' && bossDefeated(game)) return null
       if (game.enemyId === 'citadel-regent' && finalBossDefeated(game)) return null
+      if (Object.hasOwn(s, 'tactics')) {
+        const tactics = decodeTactics(game, s.tactics)
+        if (!tactics) return null
+        game.tactics = tactics
+      }
+      if (Object.hasOwn(s, 'expeditions')) {
+        const expeditions = decodeExpeditions(game, s.expeditions)
+        if (!expeditions) return null
+        game.expeditions = expeditions
+      }
       // Defeated saves from earlier releases recover without changing earned rewards.
       if (!game.hp) this.rest(game)
       return { game, migrated: s.version === 1 }
@@ -123,6 +149,7 @@ export default {
     if (s.location === 'Village') s.location = 'Forest'
     s.enemyId = enemy.id
     s.enemy = enemy.maxHp
+    delete s.tactics
   },
   canEnterCave(s) {
     return s.hp > 0 && !s.enemy && atCaveEntrance(s) && caveUnlocked(s)
@@ -170,10 +197,15 @@ export default {
   attack(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
-    const damage = Math.max(1, attackDamage(s.level, s.equipment) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
+    expeditionAction(s, 'attack', true)
+    const intent = intentFor(s)
+    const damage = Math.max(1, attackDamage(s.level, s.equipment) + attackModifier(s) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
     s.enemy = Math.max(0, s.enemy - damage)
-    if (s.enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
-    else {
+    if (s.enemy) {
+      s.hp = Math.max(0, s.hp - tacticalRetaliation(s, retaliation(s, enemy), 'attack'))
+      nextTactics(s, 'attack', intent)
+    } else {
+      delete s.tactics
       s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + enemy.rewards.xp)
@@ -183,15 +215,19 @@ export default {
       }
       increment(s, 'victories')
       recordVictory(s, enemy.id, gainedItems)
+      expeditionVictory(s, enemy.id)
       advanceLevel(s)
     }
-    if (!s.hp) { increment(s, 'defeats'); this.rest(s) }
+    if (!s.hp) { increment(s, 'defeats'); failExpedition(s, 'Defeated in combat.'); this.rest(s) }
   },
   defend(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
-    s.hp = Math.max(0, s.hp - Math.ceil(retaliation(s, enemy) / 2))
-    if (!s.hp) { increment(s, 'defeats'); this.rest(s) }
+    expeditionAction(s, 'defend', true)
+    const intent = intentFor(s)
+    s.hp = Math.max(0, s.hp - tacticalRetaliation(s, retaliation(s, enemy), 'defend'))
+    nextTactics(s, 'defend', intent)
+    if (!s.hp) { increment(s, 'defeats'); failExpedition(s, 'Defeated in combat.'); this.rest(s) }
   },
   canUsePotion(s) {
     const quantity = s.inventory['healing-potion']
@@ -201,14 +237,21 @@ export default {
   potion(s) {
     if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
     const enemy = combatEnemy(s)
+    expeditionAction(s, 'potion', !!enemy)
     s.hp = Math.min(maxHp(s.level), s.hp + itemDefinitions['healing-potion'].heal)
-    if (enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
-    if (!s.hp) { increment(s, 'defeats'); this.rest(s) }
+    if (enemy) {
+      const intent = intentFor(s)
+      s.hp = Math.max(0, s.hp - tacticalRetaliation(s, retaliation(s, enemy), 'potion'))
+      nextTactics(s, 'potion', intent)
+    }
+    if (!s.hp) { increment(s, 'defeats'); failExpedition(s, 'Defeated in combat.'); this.rest(s) }
   },
   flee(s) {
     if (!combatEnemy(s)) return
+    expeditionAction(s, 'flee')
     s.enemy = 0
     s.enemyId = null
+    delete s.tactics
   },
   canHealAtInn(s) {
     return canTalkToNpc(s, villageInn) && s.hp < maxHp(s.level) &&
@@ -216,14 +259,19 @@ export default {
   },
   healAtInn(s) {
     if (!this.canHealAtInn(s)) return
+    expeditionAction(s, 'healAtInn')
     s.gold -= innHealingCost
     s.hp = maxHp(s.level)
   },
   rest(s) {
+    if (!s.hp) failExpedition(s, 'Defeated in combat.')
+    else if (s.enemy) failExpedition(s, 'Fled an encounter.')
+    expeditionAction(s, 'rest')
     s.location = 'Village'
     s.position = { x: 0, y: 0 }
     s.enemy = 0
     s.enemyId = null
+    delete s.tactics
     s.hp = maxHp(s.level)
   }
 }

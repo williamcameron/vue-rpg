@@ -3,6 +3,7 @@ import rules from './game.js'
 import { describeAction } from './adventureLog.js'
 import { itemDefinitions } from './items.js'
 import { trade } from './merchant.js'
+import { startExpedition, abandonExpedition, claimExpedition, expeditionTemplates } from './expeditions.js'
 import { craft } from './crafting.js'
 import { questDefinitions, acceptQuest, deliverQuest, claimQuest } from './quests.js'
 
@@ -79,7 +80,11 @@ export function createGameState(getStorage = () => window.localStorage) {
       const previous = JSON.stringify(state.game)
       rules[action](state.game)
       if (JSON.stringify(state.game) !== previous) save()
-      return describeAction(action, before, state.game)
+      const message = describeAction(action, before, state.game)
+      const run = state.game.expeditions?.run
+      if (before.expeditions?.run?.status === 'active' && run?.status === 'complete') return (message ? message + ' ' : '') + 'Expedition complete! Claim your reward.'
+      if (before.expeditions?.run?.status === 'active' && run?.status === 'failed') return (message ? message + ' ' : '') + 'Expedition failed: ' + run.reason
+      return message
     },
     questAction(action, id, index) {
       let message
@@ -95,6 +100,16 @@ export function createGameState(getStorage = () => window.localStorage) {
       if (total === null) return null
       save()
       return `${action === 'buy' ? 'Bought' : 'Sold'} ${quantity} × ${itemDefinitions[id].name.toLowerCase()} for ${total} gold.`
+    },
+    expeditionAction(action, id) {
+      const nextGame = { ...state.game }
+      const success = action === 'start' ? startExpedition(nextGame, id) :
+        action === 'abandon' ? abandonExpedition(nextGame) :
+        action === 'claim' ? claimExpedition(nextGame) : false
+      if (!success || !save(nextGame)) return null
+      state.game = nextGame
+      if (action === 'claim') return 'Expedition reward: +' + expeditionTemplates[nextGame.expeditions.run.id].reward + ' gold.'
+      return action === 'start' ? 'Expedition started: ' + expeditionTemplates[id].name + '.' : 'Expedition abandoned.'
     },
     craft(id) {
       const nextGame = { ...state.game }

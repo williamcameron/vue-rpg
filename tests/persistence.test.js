@@ -211,7 +211,7 @@ test('non-goblin encounters persist without duplicating or restoring enemy healt
   assert.equal(restored.act('explore'), null)
   assert.equal(writes.length, previous)
   restored.act('attack')
-  assert.equal(restored.state.game.enemy, 6)
+  assert.equal(restored.state.game.enemy, 7) // beetle guard reduces the second attack
 })
 
 test('victory persists rewards and cleared encounter together and never pays again on reload', () => {

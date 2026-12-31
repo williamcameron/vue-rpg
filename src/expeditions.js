@@ -1,0 +1,109 @@
+import { finalQuestId, questStatus } from './quests.js'
+import { enemyById } from './enemies.js'
+
+export const expeditionTemplates = {
+  hunt: { name: 'Highland hunt', targets: { 'frost-wolf': 2, 'crag-troll': 1 }, reward: 45, description: 'Defeat two frost wolves and a crag troll. Rest and potions allowed.' },
+  purity: { name: 'Citadel purity', targets: { 'citadel-hound': 1, 'rune-knight': 1, 'void-mage': 1 }, reward: 60, noPotion: true, description: 'Defeat one hound, rune knight and void mage without using a potion, even outside combat. Rest allowed.' },
+  gauntlet: { name: 'Citadel gauntlet', targets: { 'citadel-hound': 1, 'rune-knight': 1, 'void-mage': 1 }, reward: 80, noRest: true, turnLimit: 18, description: 'Defeat one hound, rune knight and void mage in at most 18 combat turns. No resting or inn healing; potions allowed.' }
+}
+const validCount = n => Number.isSafeInteger(n) && n >= 0
+const active = game => game.expeditions?.run?.status === 'active'
+export const expeditionUnlocked = game => questStatus(game, finalQuestId) === 'Claimed'
+const templateFor = id => typeof id === 'string' && Object.hasOwn(expeditionTemplates, id) ? expeditionTemplates[id] : null
+const complete = (run, template) => Object.entries(template.targets).every(([id, count]) => run.progress[id] === count)
+
+export function startExpedition(game, id) {
+  const template = templateFor(id)
+  if (!expeditionUnlocked(game) || !template || !game.hp || game.enemy || ['active', 'complete'].includes(game.expeditions?.run?.status)) return false
+  game.expeditions = {
+    records: game.expeditions?.records ?? {},
+    run: { id, status: 'active', turns: 0, progress: Object.fromEntries(Object.keys(template.targets).map(id => [id, 0])) }
+  }
+  return true
+}
+
+export function abandonExpedition(game) {
+  if (!['active', 'complete'].includes(game.expeditions?.run?.status) || game.enemy) return false
+  game.expeditions = { ...game.expeditions, run: { ...game.expeditions.run, status: 'abandoned' } }
+  return true
+}
+
+export function claimExpedition(game) {
+  const run = game.expeditions?.run, template = templateFor(run?.id)
+  if (!expeditionUnlocked(game) || !template || run.status !== 'complete' || !complete(run, template) || game.enemy || !validCount(game.gold) ||
+    template.reward > Number.MAX_SAFE_INTEGER - game.gold) return false
+  const previous = game.expeditions.records[run.id]
+  game.gold += template.reward
+  game.expeditions = {
+    run: { ...run, status: 'claimed' },
+    records: { ...game.expeditions.records, [run.id]: { completions: Math.min(Number.MAX_SAFE_INTEGER, (previous?.completions ?? 0) + 1), bestTurns: Math.min(previous?.bestTurns ?? run.turns, run.turns) } }
+  }
+  return true
+}
+
+export function failExpedition(game, reason) {
+  if (active(game)) game.expeditions = { ...game.expeditions, run: { ...game.expeditions.run, status: 'failed', reason } }
+}
+
+export function expeditionAction(game, action, inCombat = false) {
+  if (!active(game)) return
+  const run = game.expeditions.run, template = expeditionTemplates[run.id]
+  if (action === 'flee') return failExpedition(game, 'Fled an encounter.')
+  if (action === 'potion' && template.noPotion) return failExpedition(game, 'Used a potion.')
+  if (['rest', 'healAtInn'].includes(action) && template.noRest) return failExpedition(game, 'Rested or used the inn.')
+  if (inCombat) {
+    const turns = Math.min(Number.MAX_SAFE_INTEGER, run.turns + 1)
+    game.expeditions = { ...game.expeditions, run: { ...run, turns } }
+    if (template.turnLimit && turns > template.turnLimit) failExpedition(game, 'Exceeded the turn limit.')
+  }
+}
+
+export function expeditionVictory(game, enemyId) {
+  if (!active(game)) return
+  const run = game.expeditions.run, template = expeditionTemplates[run.id]
+  if (!Object.hasOwn(template.targets, enemyId)) return
+  const progress = { ...run.progress, [enemyId]: Math.min(template.targets[enemyId], run.progress[enemyId] + 1) }
+  const next = { ...run, progress }
+  if (complete(next, template)) next.status = 'complete'
+  game.expeditions = { ...game.expeditions, run: next }
+}
+
+export function expeditionDetails(game) {
+  const run = game.expeditions?.run
+  return run ? { ...run, name: expeditionTemplates[run.id].name, reward: expeditionTemplates[run.id].reward,
+    objectives: Object.entries(expeditionTemplates[run.id].targets).map(([id, count]) => ({ name: enemyById(id).name, count, progress: run.progress[id] })) } : null
+}
+
+const failedReasons = ['Fled an encounter.', 'Used a potion.', 'Rested or used the inn.', 'Exceeded the turn limit.', 'Defeated in combat.']
+export function decodeExpeditions(game, raw) {
+  if (!expeditionUnlocked(game) || !raw || typeof raw !== 'object' || Array.isArray(raw) ||
+    !raw.records || typeof raw.records !== 'object' || Array.isArray(raw.records)) return null
+  const records = {}
+  for (const [id, record] of Object.entries(raw.records)) {
+    const template = templateFor(id)
+    if (!template || !record || !validCount(record.completions) || !record.completions || !validCount(record.bestTurns) ||
+      record.bestTurns < Object.values(template.targets).reduce((a, b) => a + b, 0) ||
+      (template.turnLimit && record.bestTurns > template.turnLimit)) return null
+    records[id] = { completions: record.completions, bestTurns: record.bestTurns }
+  }
+  const run = raw.run, template = templateFor(run?.id)
+  if (!template || !['active', 'complete', 'claimed', 'failed', 'abandoned'].includes(run.status) || !validCount(run.turns) ||
+    !run.progress || typeof run.progress !== 'object' || Array.isArray(run.progress) ||
+    Object.keys(run.progress).length !== Object.keys(template.targets).length) return null
+  const progress = {}
+  for (const [id, count] of Object.entries(template.targets)) {
+    if (!Object.hasOwn(run.progress, id) || !validCount(run.progress[id]) || run.progress[id] > count) return null
+    progress[id] = run.progress[id]
+  }
+  if (Object.values(progress).reduce((a, b) => a + b, 0) > run.turns) return null
+  const finished = complete({ progress }, template)
+  if (['complete', 'claimed'].includes(run.status) !== finished && !['failed', 'abandoned'].includes(run.status)) return null
+  if (run.status === 'claimed' && (!records[run.id] || records[run.id].bestTurns > run.turns)) return null
+  if (template.turnLimit && run.turns > template.turnLimit && !(run.status === 'failed' && run.reason === 'Exceeded the turn limit.')) return null
+  if (run.status === 'failed' && (!failedReasons.includes(run.reason) ||
+    (run.reason === 'Used a potion.' && !template.noPotion) ||
+    (run.reason === 'Rested or used the inn.' && !template.noRest) ||
+    (run.reason === 'Exceeded the turn limit.' && (!template.turnLimit || run.turns <= template.turnLimit)))) return null
+  if (run.status !== 'failed' && Object.hasOwn(run, 'reason')) return null
+  return { records, run: { id: run.id, status: run.status, turns: run.turns, progress, ...(run.status === 'failed' ? { reason: run.reason } : {}) } }
+}

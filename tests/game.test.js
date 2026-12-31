@@ -231,6 +231,7 @@ test('fleeing clears the enemy and leaves the player at the encounter tile', () 
   rules.explore(s)
   rules.attack(s)
   const before = structuredClone(s)
+  delete before.tactics
   rules.flee(s)
   assert.deepEqual(s, { ...before, enemy: 0, enemyId: null })
   assert.equal(rules.canExplore(s), true)
@@ -344,7 +345,7 @@ test('victory reconciles multiple earned thresholds and preserves excess XP', ()
   const s = { ...rules.fresh(), xp: 119, location: 'Forest', position: { x: 7, y: 5 } }
   rules.explore(s)
   while (s.enemy) rules.attack(s)
-  assert.deepEqual([s.level, s.xp, s.hp], [4, 129, 20])
+  assert.deepEqual([s.level, s.xp, s.hp], [4, 129, 22])
   assert.equal(s.xp - xpThreshold(s.level), 9)
 })
 

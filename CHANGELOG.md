@@ -2,6 +2,9 @@
 
 ## 2026-12-31
 
+- Introduce deterministic wolf, beetle and goblin guard intentions, attack/defend/potion previews, heavy-attack counters and recovery windows; validate persisted tactical phases and keep original combat/reward compatibility ([#150](https://github.com/williamcameron/vue-rpg/issues/150)).
+- Unlock three repeatable endgame expeditions after claiming the regent quest, with actual combat/constraint tracking, one-time claim rewards and persistent personal bests; compact the combat playfield ([#152](https://github.com/williamcameron/vue-rpg/issues/152), [#148](https://github.com/williamcameron/vue-rpg/issues/148)).
+
 - Reorganise the adventure into a map-first layout with compact HUD, contextual actions, accessible collapsible character/journal/settings panels and a recent-event strip; add a persistent quest tracker, objective markers and region guidance ([#148](https://github.com/williamcameron/vue-rpg/issues/148), [#149](https://github.com/williamcameron/vue-rpg/issues/149)).
 - Add Bram's workshop with three original accessory sidegrades, material requirements, quest-delivery warnings, equipment comparisons and atomic crafting with save-failure protection ([#151](https://github.com/williamcameron/vue-rpg/issues/151)).
 
