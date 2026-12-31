@@ -1,5 +1,6 @@
 import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.js'
 import { enemyById, forestEnemyAt } from './enemies.js'
+import { itemDefinitions, addItem, removeItem } from './items.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 export const levelCap = 10
@@ -43,8 +44,9 @@ export default {
       if (validLevel) game.level = s.level
       if (game.hp > maxHp(game.level)) return null
       if (validPosition) game.position = { x: s.position.x, y: s.position.y }
-      for (const item of Object.keys(game.inventory)) {
+      for (const item of Object.keys(itemDefinitions)) {
         if (nonNegativeInteger(s.inventory?.[item])) game.inventory[item] = s.inventory[item]
+        else if (s.version === 2 && Object.hasOwn(s.inventory, item)) return null
       }
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
@@ -99,7 +101,7 @@ export default {
       s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + enemy.rewards.xp)
-      s.inventory['healing-potion'] = Math.min(Number.MAX_SAFE_INTEGER, s.inventory['healing-potion'] + enemy.rewards.potions)
+      for (const [id, quantity] of Object.entries(enemy.rewards.loot)) addItem(s.inventory, id, quantity)
       advanceLevel(s)
     }
     if (!s.hp) this.rest(s)
@@ -114,8 +116,7 @@ export default {
     return !!combatEnemy(s) && s.hp < maxHp(s.level) && s.inventory['healing-potion'] > 0
   },
   potion(s) {
-    if (!this.canUsePotion(s)) return
-    s.inventory['healing-potion']--
+    if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
     s.hp = Math.max(0, Math.min(maxHp(s.level), s.hp + 8) - enemyById(s.enemyId).damage)
     if (!s.hp) this.rest(s)
   },

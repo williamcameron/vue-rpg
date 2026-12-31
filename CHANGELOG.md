@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Define ten items, stack and validate loot quantities, collect forest materials and display item details without changing the save version (roadmap [#98](https://github.com/williamcameron/vue-rpg/issues/98)).
+
 - Add XP-based levelling up to level 10 with increasing health and attack, progress indicators, level-up messages and compatible existing saves (roadmap [#97](https://github.com/williamcameron/vue-rpg/issues/97)).
 
 - Award enemy-specific gold, XP and healing potion loot, show rewards during combat and report actual gains in the adventure log (roadmap [#96](https://github.com/williamcameron/vue-rpg/issues/96)).

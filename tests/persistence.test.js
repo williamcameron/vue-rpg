@@ -217,16 +217,18 @@ test('defeat persists village recovery without rewarding the encounter', () => {
 test('enemy loot, gold, XP and resolved encounter persist in one snapshot without duplicate payout on reload', () => {
   const start = { ...rules.fresh(), location: 'Forest', position: { x: 7, y: 5 } }
   start.inventory['healing-potion'] = 2
+  start.inventory['beetle-shell'] = 2
   const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
   const session = createGameState(() => storage)
   session.act('explore')
   session.act('attack'); session.act('attack'); session.act('attack')
   const finishing = createGameState(() => storage)
   const previous = writes.length
-  assert.equal(finishing.act('attack'), 'Stone beetle defeated! +6 gold, +10 XP, +1 healing potion.')
+  assert.equal(finishing.act('attack'), 'Stone beetle defeated! +6 gold, +10 XP, +1 healing potion, +1 beetle shell.')
   assert.deepEqual(writes.slice(previous), [backupKey, key])
   const saved = JSON.parse(data.get(key))
   assert.deepEqual([saved.gold, saved.xp, saved.inventory['healing-potion'], saved.enemy, saved.enemyId], [6, 10, 3, 0, null])
+  assert.equal(saved.inventory['beetle-shell'], 3)
   const reloaded = createGameState(() => storage)
   assert.deepEqual(reloaded.state.game, saved)
   assert.equal(reloaded.act('attack'), null)
