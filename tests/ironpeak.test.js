@@ -84,7 +84,7 @@ test('all snow and path tiles connect to the gate and encounter references are v
   assert.equal(visited.size, [...ironpeakRows.join('')].filter(tile => tile === 'p' || tile === 'n').length)
   assert.equal(regionTileAt('Cave', ironpeakEntrance.x, ironpeakEntrance.y).walkable, true)
   const sprites = readFileSync(new URL('../src/assets/sprites.svg', import.meta.url), 'utf8')
-  assert.equal(new Set(ironpeakEncounters.map(site => site.enemyId)).size, 3)
+  assert.equal(new Set(ironpeakEncounters.map(site => site.enemyId)).size, 5)
   for (const site of ironpeakEncounters) {
     assert.ok(visited.has(site.x + ',' + site.y))
     const enemy = enemyById(site.enemyId)

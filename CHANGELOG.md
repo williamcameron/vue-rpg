@@ -2,6 +2,9 @@
 
 ## 2026-12-31
 
+- Prepare v1.0: add Dark Citadel, gated by level 10 and mountain quests, four original-sprite encounters, a guarded/enraging one-time final boss, persistent completion screen and final rewards. Expand the deeper cave and Ironpeak to reach five regions, ten levels, fifteen quests, twenty enemies and thirty items. Verify full fresh-save progression, map connectivity, references and reloads; update the player guide and release checklist ([#114](https://github.com/williamcameron/vue-rpg/issues/114), [#115](https://github.com/williamcameron/vue-rpg/issues/115), [#116](https://github.com/williamcameron/vue-rpg/issues/116)).
+- Remove the obsolete Dependabot auto-merge workflow and document CI-gated dependency review; retain the normal quality and Pages workflows ([#135](https://github.com/williamcameron/vue-rpg/issues/135)).
+
 - Add Ironpeak Pass for levels 8–10: a snowy 9-by-6 map accessible from Goblin Cave after claiming The cave champion, three repeatable enemies with original pixel sprites, three equipment upgrades and mountain ore, two gated quests, sellable surplus loot, and compatible save/gate travel. Verify a level-eight-to-ten playthrough ([#113](https://github.com/williamcameron/vue-rpg/issues/113)).
 
 - Add Goblin Cave, a progression-gated region with cave bats, goblin guards and a one-time, enraging chieftain boss; a new quest and medal reward persist across reloads ([#106](https://github.com/williamcameron/vue-rpg/issues/106), [#107](https://github.com/williamcameron/vue-rpg/issues/107)).

@@ -35,8 +35,17 @@ export const ironpeakRows = [
   'rrrrrnnpr'
 ]
 
-export const regionRows = { Village: villageRows, Forest: forestRows, Cave: caveRows, Ironpeak: ironpeakRows }
-export const regionNames = { Village: 'Oakwood Village', Forest: 'Whispering Forest', Cave: 'Goblin Cave', Ironpeak: 'Ironpeak Pass' }
+export const citadelRows = [
+  'ppbbbbbbb',
+  'bdpppdbbb',
+  'bdbbpppdb',
+  'bdpppbbdb',
+  'bbbdpppdb',
+  'bbbbbddpb'
+]
+
+export const regionRows = { Village: villageRows, Forest: forestRows, Cave: caveRows, Ironpeak: ironpeakRows, Citadel: citadelRows }
+export const regionNames = { Village: 'Oakwood Village', Forest: 'Whispering Forest', Cave: 'Goblin Cave', Ironpeak: 'Ironpeak Pass', Citadel: 'Dark Citadel' }
 export const caveEntrance = { x: 8, y: 5 }
 export function atCaveEntrance(game) {
   const { x, y } = game.position
@@ -49,6 +58,13 @@ export function atIronpeakEntrance(game) {
   return game.location === 'Cave' && x === ironpeakEntrance.x && y === ironpeakEntrance.y
 }
 
+export const citadelEntrance = { x: 6, y: 5 }
+
+export function atCitadelEntrance(game) {
+  const { x, y } = game.position
+  return game.location === 'Ironpeak' && x === citadelEntrance.x && y === citadelEntrance.y
+}
+
 export const villageTiles = {
   p: { kind: 'path', label: 'Path', icon: '', walkable: true },
   g: { kind: 'grass', label: 'Grass', icon: '', walkable: true },
@@ -58,7 +74,9 @@ export const villageTiles = {
   w: { kind: 'well', label: 'Village well', icon: '⛲', walkable: false },
   s: { kind: 'building', label: 'Workshop', icon: '🛖', walkable: false },
   r: { kind: 'rock', label: 'Rock wall', icon: '', walkable: false },
-  n: { kind: 'snow', label: 'Snow', icon: '', walkable: true }
+  n: { kind: 'snow', label: 'Snow', icon: '', walkable: true },
+  b: { kind: 'battlement', label: 'Battlement', icon: '', walkable: false },
+  d: { kind: 'flagstone', label: 'Flagstone', icon: '', walkable: true }
 }
 
 export function regionTileAt(location, x, y) {

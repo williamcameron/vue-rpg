@@ -3,10 +3,21 @@
     <header class="page-heading">
       <div>
         <h1>Your adventure</h1>
-        <p>Explore the forest, face its creatures and return to safety.</p>
+        <p>Explore five regions, complete quests and defeat the Dark Citadel regent.</p>
       </div>
       <p class="save-status" role="status">{{ saveStatus }}</p>
     </header>
+
+    <section v-if="finalBossDefeated && showCompletion" ref="completion" class="completion" tabindex="-1" aria-labelledby="completion-heading">
+      <span class="completion-sprite"><PixelSprite name="citadel-regent" /></span>
+      <div>
+        <h2 id="completion-heading">Oakwood is saved!</h2>
+        <p>The Dark Citadel regent has fallen. You completed the main adventure at level {{ game.level }}.</p>
+        <p>{{ game.statistics.victories }} victories · {{ game.statistics.steps }} steps · {{ game.xp }} XP</p>
+        <p v-if="questStatus(finalQuestId) !== 'Claimed'">Return to Elder Mira to claim the final reward.</p>
+        <button @click="continueAdventure">Continue exploring</button>
+      </div>
+    </section>
 
     <section class="stats" aria-label="Character statistics">
       <div class="stat">
@@ -38,7 +49,7 @@
       <section class="world" aria-labelledby="location-heading">
         <div ref="movement" class="movement-area" tabindex="0"
              :aria-label="regionNames[game.location] + ' movement'" role="region" aria-describedby="movement-help" @keydown="handleMovementKey">
-          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" />
+          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
           <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
           <div class="movement-controls" role="group" aria-label="Move around region">
             <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
@@ -58,7 +69,7 @@
             <span :key="combatAnimationKey" class="enemy-sprite" :class="{ 'combat-pulse': preferences.motion && combatAnimationKey > 0 }"><PixelSprite :name="activeEnemy.id" /></span>
             <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
           </div>
-          <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
+          <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
           <p v-if="activeEnemy && game.hp" class="muted">
             Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
           </p>
@@ -112,6 +123,7 @@
             <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
             <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canEnterCave" @click="act('enterCave')">Enter Goblin Cave</button>
             <button v-if="game.location === 'Cave'" class="secondary" :disabled="!canEnterIronpeak" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
+            <button v-if="game.location === 'Ironpeak'" class="secondary" :disabled="!canEnterCitadel" @click="act('enterCitadel')">Enter Dark Citadel</button>
             <button v-if="game.location !== 'Village'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
@@ -124,7 +136,8 @@
           <article v-for="(quest, id) in questDefinitions" :key="id" class="quest">
             <div class="world-heading"><h3>{{ quest.title }}</h3><span class="location-tag">{{ questStatus(id) }}</span></div>
             <p class="muted">{{ quest.description }} Reward: {{ quest.rewardGold }} gold.</p>
-            <ul class="quest-objectives">
+            <p v-if="questStatus(id) === 'Locked'" class="muted">{{ quest.unlockHint }}</p>
+            <ul v-else class="quest-objectives">
               <li v-for="(objective, index) in quest.objectives" :key="index">
                 <span>{{ objective.label }}</span><strong>{{ game.quests[id]?.progress[index] ?? 0 }}/{{ objective.quantity }}</strong>
                 <button v-if="objective.type === 'deliver' && questStatus(id) === 'In progress' && (game.quests[id]?.progress[index] ?? 0) < objective.quantity" class="secondary" :disabled="!canDeliver(id, index)" @click="questAction('deliver', id, index)">Deliver</button>
@@ -206,21 +219,21 @@
 <script>
 import { gameState } from '../gameState.js'
 import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost } from '../game.js'
-import { enemyById, enraged } from '../enemies.js'
+import { enemyById, enraged, guarded } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
-import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, movementDirection } from '../villageMap.js'
+import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection } from '../villageMap.js'
 import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
-import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId, ironpeakUnlocked, ironpeakUnlockHint } from '../quests.js'
+import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId, ironpeakUnlocked, ironpeakUnlockHint, citadelUnlocked, citadelUnlockHint, finalBossDefeated, finalQuestId } from '../quests.js'
 
 export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { regionNames, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
+    return { regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
   },
   computed: {
     game() { return this.session.game },
@@ -236,6 +249,10 @@ export default {
     canEnterCave() { return rules.canEnterCave(this.game) },
     ironpeakUnlocked() { return ironpeakUnlocked(this.game) },
     canEnterIronpeak() { return rules.canEnterIronpeak(this.game) },
+    citadelUnlocked() { return citadelUnlocked(this.game) },
+    canEnterCitadel() { return rules.canEnterCitadel(this.game) },
+    finalBossDefeated() { return finalBossDefeated(this.game) },
+    bossGuarded() { return guarded(this.activeEnemy, this.game.enemy) },
     bossDefeated() { return bossDefeated(this.game) },
     bossEnraged() { return enraged(this.activeEnemy, this.game.enemy) },
     achievements() { return achievements(this.game) },
@@ -245,8 +262,10 @@ export default {
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
       if (atCaveEntrance(this.game)) return this.caveUnlocked ? 'The cave is open. Enter when you are ready.' : caveUnlockHint
       if (atIronpeakEntrance(this.game)) return this.ironpeakUnlocked ? 'Ironpeak Pass is open. Prepare for powerful mountain creatures.' : ironpeakUnlockHint
+      if (atCitadelEntrance(this.game)) return this.citadelUnlocked ? 'The Dark Citadel is open. Prepare for the regent.' : citadelUnlockHint
+      if (this.game.location === 'Citadel' && this.finalBossDefeated && !this.availableEnemy) return 'The regent is defeated! You can continue exploring or return to Oakwood.'
       if (this.game.location === 'Cave' && this.bossDefeated && !this.availableEnemy) return questStatus(this.game, caveQuestId) === 'Claimed' ? 'The chieftain is defeated. The remaining cave creatures can still be encountered.' : 'The chieftain is defeated! Return to Elder Mira to claim your reward.'
-      return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
+      return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + (this.availableEnemy.recommendedLevel > this.game.level ? ' · Recommended level ' + this.availableEnemy.recommendedLevel + '.' : '.') + ' Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
     conversation() { return npcConversation(this.game, this.talkingTo) },
     atInn() { return canTalkToNpc(this.game, villageInn) },
@@ -303,7 +322,12 @@ export default {
     persistPreferences() {
       this.preferenceMessage = savePreferences(this.preferences) ? '' : 'Preferences could not be saved on this device.'
     },
+    continueAdventure() {
+      this.showCompletion = false
+      this.$nextTick(() => this.$refs.movement?.focus())
+    },
     act(action) {
+      const completed = this.finalBossDefeated
       const inCombat = !!this.game.enemy
       this.tradeMessage = ''
       this.talkingTo = null
@@ -311,10 +335,13 @@ export default {
       this.fileMessage = ''
       const message = gameState.act(action)
       this.record(message)
-      if (message && action === 'explore' && this.game.enemy) {
+      if (!completed && this.finalBossDefeated) {
+        this.showCompletion = true
+        this.$nextTick(() => this.$refs.completion?.focus())
+      } else if (message && action === 'explore' && this.game.enemy) {
         this.combatAnimationKey = 0
         this.$nextTick(() => this.$refs.attackButton?.focus({ preventScroll: true }))
-      } else if (message && ((inCombat && !this.game.enemy) || ['enterCave', 'enterIronpeak', 'leave', 'rest'].includes(action))) {
+      } else if (message && ((inCombat && !this.game.enemy) || ['enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
         this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
       }
       if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
@@ -356,6 +383,7 @@ export default {
           this.tradeMessage = ''
           this.movementStatus = ''
           this.events = []
+          this.showCompletion = true
           this.record('Adventure restored from a backup.')
         }
         this.fileMessage = gameState.state.saveStatus
@@ -369,6 +397,7 @@ export default {
         this.talkingTo = null
         this.tradeMessage = ''
         this.movementStatus = ''
+        this.showCompletion = true
         gameState.reset()
         this.events = []
         this.record('Adventure reset. A new journey begins.')
@@ -386,6 +415,10 @@ h1 { font-size: clamp(2rem, 5vw, 2.75rem); }
 h2 { font-size: clamp(1.25rem, 3vw, 1.55rem); }
 .page-heading p { margin: 8px 0 0; color: var(--muted); }
 .save-status { max-width: 280px; font-size: .85rem; }
+.completion { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; margin-bottom: 22px; border: 2px solid #e9d39d; border-radius: 14px; background: #342c42; color: #f6e6c1; }
+.completion-sprite { width: 80px; height: 80px; flex: 0 0 auto; }
+.completion > div { flex: 1 1 240px; }
+.completion:focus { outline: 2px solid #f6e6c1; outline-offset: 3px; }
 .stats { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
 .stat { min-width: 0; padding: 16px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
 .stat span { display: block; color: var(--muted); font-size: .8rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }

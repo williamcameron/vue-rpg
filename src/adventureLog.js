@@ -20,7 +20,7 @@ export function describeAction(action, before, after) {
       return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP${loot}.${levelUp}`
     }
     const enemy = enemyById(before.enemyId)
-    const rage = !enraged(enemy, before.enemy) && enraged(enemy, after.enemy) ? ' The chieftain is enraged!' : ''
+    const rage = !enraged(enemy, before.enemy) && enraged(enemy, after.enemy) ? ' ' + enemy.name + ' is enraged!' : ''
     return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.${rage}`
   }
   if (action === 'defend' && after.hp < before.hp) {
@@ -34,6 +34,7 @@ export function describeAction(action, before, after) {
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
   if (action === 'enterCave' && after.location === 'Cave' && before.location !== 'Cave') return 'Entered Goblin Cave.'
   if (action === 'enterIronpeak' && after.location === 'Ironpeak' && before.location !== 'Ironpeak') return 'Entered Ironpeak Pass.'
+  if (action === 'enterCitadel' && after.location === 'Citadel' && before.location !== 'Citadel') return 'Entered Dark Citadel.'
   if (action === 'leave' && before.location !== after.location) return 'Returned to ' + regionNames[after.location] + ' through the gate.'
   if (action === 'healAtInn' && after.hp > before.hp) return `Restored ${after.hp - before.hp} health at the inn for ${before.gold - after.gold} gold.`
   if (action === 'rest') return 'Rested in Oakwood Village. Health restored.'

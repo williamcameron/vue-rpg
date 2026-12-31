@@ -106,7 +106,7 @@ test('nearby conversations offer valid quest choices and track progress without 
   const game = { ...rules.fresh(), position: elder }
   const initial = JSON.stringify(game)
   const elderTopics = npcConversation(game, 'elder').quests
-  assert.deepEqual(elderTopics.map(topic => topic.id), ['forest-supplies', 'wolf-watch', 'cave-champion', 'highland-patrol'])
+  assert.deepEqual(elderTopics.map(topic => topic.id), ['forest-supplies', 'wolf-watch', 'cave-champion', 'highland-patrol', 'cavern-survey', 'brute-threat', 'giant-watch', 'citadel-vanguard', 'rune-watch', 'citadel-regent'])
   assert.ok(elderTopics.slice(0, 2).every(topic => topic.choices[0].action === 'accept'))
   assert.deepEqual(elderTopics[2].choices, [])
   assert.match(elderTopics[2].message, /Reach level 3/)
