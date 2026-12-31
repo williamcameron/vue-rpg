@@ -11,7 +11,11 @@ export const merchantPrices = {
   'copper-ring': { buy: 14, sell: 7 },
   'moss-gel': { sell: 1 },
   'wolf-pelt': { sell: 2 },
-  'beetle-shell': { sell: 3 }
+  'beetle-shell': { sell: 3 },
+  'frostweave-armour': { sell: 14 },
+  'ironpeak-blade': { sell: 18 },
+  'crag-shield': { sell: 12 },
+  'ironpeak-ore': { sell: 5 }
 }
 
 const merchant = villageNpcs.find(npc => npc.id === 'merchant')

@@ -33,6 +33,7 @@ export function describeAction(action, before, after) {
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
   if (action === 'enterCave' && after.location === 'Cave' && before.location !== 'Cave') return 'Entered Goblin Cave.'
+  if (action === 'enterIronpeak' && after.location === 'Ironpeak' && before.location !== 'Ironpeak') return 'Entered Ironpeak Pass.'
   if (action === 'leave' && before.location !== after.location) return 'Returned to ' + regionNames[after.location] + ' through the gate.'
   if (action === 'healAtInn' && after.hp > before.hp) return `Restored ${after.hp - before.hp} health at the inn for ${before.gold - after.gold} gold.`
   if (action === 'rest') return 'Rested in Oakwood Village. Health restored.'

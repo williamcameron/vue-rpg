@@ -1,6 +1,6 @@
 # Oakwood Chronicles
 
-A local-only fantasy RPG built with Vue 3 and Vite. The v0.6 playable adventure includes Oakwood Village, Whispering Forest and Goblin Cave; eight enemy types, four quests including three starter quests, eleven items and ten levels. Defeat the cave chieftain to complete the first adventure. Progress is saved in browser localStorage; no account or backend is needed. The in-game About page explains controls and current features.
+A local-only fantasy RPG built with Vue 3 and Vite. Explore Oakwood Village, Whispering Forest, Goblin Cave and Ironpeak Pass; eleven enemy types, six quests including three starter quests, fifteen items and ten levels. Defeat the cave chieftain to complete the first adventure, then reach level 8 and claim the cave quest to unlock Ironpeak Pass. Progress is saved in browser localStorage; no account or backend is needed. The in-game About page explains controls and current features.
 
 Use Node.js 22 (22.13 or later).
 
@@ -42,7 +42,7 @@ Unit tests use Node.js's built-in test runner and require no browser. GitHub Act
 
 ### Playable adventure verification
 
-The fresh-save journey test in `tests/cave.test.js` walks legal map routes, completes the three starter quests, buys and equips gear with earned gold, unlocks Goblin Cave, beats the chieftain, reloads progress, claims the one-time reward and reaches level 5 without a defeat. The existing combat, economy and save tests cover edge cases. Sound is opt-in; animation respects the browser's reduced-motion setting. The first playable adventure is ready for the master deployment once PR checks pass.
+The fresh-save journey test in `tests/cave.test.js` walks legal map routes, completes the three starter quests, buys and equips gear with earned gold, unlocks Goblin Cave, beats the chieftain, reloads progress, claims the one-time reward and reaches level 5 without a defeat. The existing combat, economy and save tests cover edge cases. The Ironpeak journey test in `tests/ironpeak.test.js` verifies a prepared level-eight character can explore the new map, obtain and equip upgrades, complete both mountain quests, reload during battle, and reach level ten. Sound is opt-in; animation respects the browser's reduced-motion setting. The first playable adventure is ready for the master deployment once PR checks pass.
 
 The pixel sprites in `src/assets/sprites.svg` are original artwork created for Oakwood Chronicles; no third-party sprite packs or external audio files are used. Combat sound effects are short generated noise bursts.
 
