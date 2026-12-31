@@ -1,4 +1,4 @@
-// Terrain symbols are the single source for both region layouts.
+// Terrain symbols are the single source for region layouts.
 export const villageRows = [
   'pgttggttg',
   'pgcggiggg',
@@ -17,7 +17,22 @@ export const forestRows = [
   'ttgggpppg'
 ]
 
-export const regionRows = { Village: villageRows, Forest: forestRows }
+export const caveRows = [
+  'pprrrrrrr',
+  'rpppprrrr',
+  'rprrppppr',
+  'rppprrprr',
+  'rrrpppppr',
+  'rrrrrrppr'
+]
+
+export const regionRows = { Village: villageRows, Forest: forestRows, Cave: caveRows }
+export const regionNames = { Village: 'Oakwood Village', Forest: 'Whispering Forest', Cave: 'Goblin Cave' }
+export const caveEntrance = { x: 8, y: 5 }
+export function atCaveEntrance(game) {
+  const { x, y } = game.position
+  return game.location === 'Forest' && x === caveEntrance.x && y === caveEntrance.y
+}
 
 export const villageTiles = {
   p: { kind: 'path', label: 'Path', icon: '', walkable: true },
@@ -26,7 +41,8 @@ export const villageTiles = {
   c: { kind: 'building', label: 'Cottage', icon: '🏠', walkable: false },
   i: { kind: 'building', label: 'Inn', icon: '🏡', walkable: false },
   w: { kind: 'well', label: 'Village well', icon: '⛲', walkable: false },
-  s: { kind: 'building', label: 'Workshop', icon: '🛖', walkable: false }
+  s: { kind: 'building', label: 'Workshop', icon: '🛖', walkable: false },
+  r: { kind: 'rock', label: 'Cave wall', icon: '', walkable: false }
 }
 
 export function regionTileAt(location, x, y) {
@@ -69,4 +85,12 @@ export function canTalkToNpc(game, npc) {
 export function villageDialogue(game, id) {
   const npc = villageNpcs.find(npc => npc.id === id)
   return canTalkToNpc(game, npc) ? npc.name + ': ' + npc.dialogue : null
+}
+
+// Scoped to the focused movement area; modified shortcuts and native activation keys are untouched.
+export function movementDirection(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null
+  const keys = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' }
+  const key = event.key.toLowerCase()
+  return Object.hasOwn(keys, key) ? keys[key] : null
 }

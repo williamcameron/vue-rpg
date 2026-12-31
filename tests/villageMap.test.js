@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue, forestRows, regionTileAt, regionDisplayPosition, atRegionGate } from '../src/villageMap.js'
+import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue, forestRows, regionTileAt, regionDisplayPosition, atRegionGate, movementDirection } from '../src/villageMap.js'
 
 test('village layout is rectangular, has known terrain and a walkable spawn', () => {
   assert.equal(villageRows.length, 6)
@@ -113,4 +113,12 @@ test('forest layout is rectangular and reachable from the gate; movement respect
   assert.equal(atRegionGate('Forest', {x: 0, y: 0}), true)
   assert.equal(atRegionGate('Forest', {x: 1, y: 0}), false)
   assert.equal(atRegionGate('unknown', {x: 0, y: 0}), false)
+})
+
+test('movement keys support both arrow keys and WASD without capturing native activation or modified shortcuts', () => {
+  for (const [key, expected] of Object.entries({ ArrowUp: 'up', W: 'up', ArrowDown: 'down', s: 'down', ArrowLeft: 'left', A: 'left', ArrowRight: 'right', d: 'right' })) {
+    assert.equal(movementDirection({ key }), expected)
+  }
+  for (const key of ['Tab', 'Enter', ' ', 'Escape', 'q', 'constructor']) assert.equal(movementDirection({ key }), null)
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) assert.equal(movementDirection({ key: 'w', [modifier]: true }), null)
 })

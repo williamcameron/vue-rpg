@@ -1,6 +1,9 @@
 import { removeItem } from './items.js'
 import { villageNpcs, canTalkToNpc, villageDialogue } from './villageMap.js'
 
+export const caveQuestId = 'cave-champion'
+export const caveUnlockHint = 'Reach level 3 and claim Forest supplies, then accept The cave champion from Elder Mira.'
+
 export const questDefinitions = {
   'forest-supplies': {
     title: 'Forest supplies', giver: 'elder', rewardGold: 6,
@@ -28,8 +31,20 @@ export const questDefinitions = {
       { type: 'collect', target: 'beetle-shell', quantity: 1, label: 'Collect a beetle shell from a stone beetle' },
       { type: 'deliver', target: 'beetle-shell', quantity: 1, npc: 'merchant', label: 'Deliver the shell to Merchant Bram' }
     ]
+  },
+  [caveQuestId]: {
+    title: 'The cave champion', giver: 'elder', rewardGold: 15,
+    description: 'Enter Goblin Cave and defeat its chieftain. ' + caveUnlockHint,
+    offer: 'You have proved yourself. Head to the cave at the far end of the forest and defeat the chieftain.',
+    objectives: [
+      { type: 'kill', target: 'goblin-chieftain', quantity: 1, label: 'Defeat the goblin chieftain' }
+    ]
   }
 }
+
+export const caveReady = game => game.level >= 3 && game.quests['forest-supplies']?.claimed === true
+export const caveUnlocked = game => caveReady(game) && !!game.quests[caveQuestId]
+export const bossDefeated = game => game.quests[caveQuestId]?.progress[0] === 1
 
 const definition = id => typeof id === 'string' && Object.hasOwn(questDefinitions, id) ? questDefinitions[id] : null
 const nearNpc = (game, id) => canTalkToNpc(game, villageNpcs.find(npc => npc.id === id))
@@ -39,7 +54,7 @@ export function questStatus(game, id) {
   const quest = definition(id)
   if (!quest) return null
   const state = game.quests[id]
-  if (!state) return 'Available'
+  if (!state) return id === caveQuestId && !caveReady(game) ? 'Locked' : 'Available'
   if (state.claimed) return 'Claimed'
   return isComplete(quest, state) ? 'Complete' : 'In progress'
 }
@@ -121,7 +136,9 @@ export function npcConversation(game, npcId) {
 
     let message
     if (isGiver) {
-      if (status === 'Available') {
+      if (status === 'Locked') {
+        message = caveUnlockHint
+      } else if (status === 'Available') {
         message = quest.offer + ' Reward: ' + quest.rewardGold + ' gold.'
         if (canAcceptQuest(game, id)) choices.push({ action: 'accept', label: 'Accept quest' })
       } else if (status === 'Complete') {

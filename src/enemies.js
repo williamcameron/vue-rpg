@@ -3,7 +3,10 @@ export const enemyTypes = [
   { id: 'moss-slime', name: 'Moss slime', icon: '💧', maxHp: 6, damage: 1, rewards: { gold: 2, xp: 3, loot: { 'moss-gel': 1 } } },
   { id: 'wild-wolf', name: 'Wild wolf', icon: '🐺', maxHp: 9, damage: 3, rewards: { gold: 5, xp: 8, loot: { 'wolf-pelt': 1 } } },
   { id: 'thorn-wisp', name: 'Thorn wisp', icon: '✨', maxHp: 6, damage: 2, rewards: { gold: 4, xp: 6, loot: { 'healing-potion': 1 } } },
-  { id: 'stone-beetle', name: 'Stone beetle', icon: '🪲', maxHp: 12, damage: 2, rewards: { gold: 6, xp: 10, loot: { 'healing-potion': 1, 'beetle-shell': 1 } } }
+  { id: 'stone-beetle', name: 'Stone beetle', icon: '🪲', maxHp: 12, damage: 2, rewards: { gold: 6, xp: 10, loot: { 'healing-potion': 1, 'beetle-shell': 1 } } },
+  { id: 'cave-bat', name: 'Cave bat', icon: '🦇', maxHp: 12, damage: 3, rewards: { gold: 5, xp: 10, loot: { 'healing-potion': 1 } } },
+  { id: 'goblin-guard', name: 'Goblin guard', icon: '⚔', maxHp: 18, damage: 4, rewards: { gold: 8, xp: 15, loot: { 'iron-shield': 1 } } },
+  { id: 'goblin-chieftain', name: 'Goblin chieftain', icon: '👑', maxHp: 30, damage: 4, rageDamage: 2, rewards: { gold: 24, xp: 30, loot: { 'chieftain-medal': 1 } } }
 ]
 
 export const forestEncounters = [
@@ -14,11 +17,25 @@ export const forestEncounters = [
   { x: 7, y: 5, enemyId: 'stone-beetle' }
 ]
 
+export const caveEncounters = [
+  { x: 2, y: 1, enemyId: 'cave-bat' },
+  { x: 6, y: 2, enemyId: 'goblin-guard' },
+  { x: 7, y: 5, enemyId: 'goblin-chieftain' }
+]
+export const regionEncounters = { Forest: forestEncounters, Cave: caveEncounters }
+export function enemyAt(location, x, y) {
+  if (!Object.hasOwn(regionEncounters, location)) return undefined
+  const site = regionEncounters[location].find(site => site.x === x && site.y === y)
+  return enemyById(site?.enemyId)
+}
+export function enraged(enemy, hp) {
+  return !!enemy?.rageDamage && hp > 0 && hp <= enemy.maxHp / 2
+}
+
 export function enemyById(id) {
   return enemyTypes.find(enemy => enemy.id === id)
 }
 
 export function forestEnemyAt(x, y) {
-  const site = forestEncounters.find(site => site.x === x && site.y === y)
-  return enemyById(site?.enemyId)
+  return enemyAt('Forest', x, y)
 }

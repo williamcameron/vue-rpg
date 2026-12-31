@@ -208,7 +208,7 @@ test('defeat persists village recovery without rewarding the encounter', () => {
     const session = createGameState(() => storage)
     assert.match(session.act(action), /defeated and recovered in Oakwood Village/)
     assert.deepEqual(writes, [backupKey, key])
-    const expected = { ...start, level: 2, hp: 22, position: { x: 0, y: 0 }, location: 'Village', enemy: 0, enemyId: null }
+    const expected = { ...start, level: 2, hp: 22, position: { x: 0, y: 0 }, location: 'Village', enemy: 0, enemyId: null, statistics: { ...start.statistics, defeats: 1 } }
     assert.deepEqual(JSON.parse(data.get(key)), expected)
     assert.deepEqual(createGameState(() => storage).state.game, expected)
   }

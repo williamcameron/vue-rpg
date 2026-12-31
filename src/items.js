@@ -8,7 +8,8 @@ export const itemDefinitions = {
   'copper-ring': { name: 'Copper ring', type: 'Accessory', attack: 1, description: 'A simple polished band. +1 attack.' },
   'moss-gel': { name: 'Moss gel', type: 'Material', description: 'A sticky residue collected from moss slimes.' },
   'wolf-pelt': { name: 'Wolf pelt', type: 'Material', description: 'Thick fur collected from wild wolves.' },
-  'beetle-shell': { name: 'Beetle shell', type: 'Material', description: 'A hard fragment from a stone beetle.' }
+  'beetle-shell': { name: 'Beetle shell', type: 'Material', description: 'A hard fragment from a stone beetle.' },
+  'chieftain-medal': { name: 'Chieftain medal', type: 'Accessory', attack: 2, description: 'A trophy from Goblin Cave. +2 attack.' }
 }
 
 const validQuantity = quantity => Number.isSafeInteger(quantity) && quantity > 0

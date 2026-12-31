@@ -36,13 +36,13 @@
 
     <div class="dashboard">
       <section class="world" aria-labelledby="location-heading">
-        <div class="movement-area" tabindex="0"
-             :aria-label="game.location === 'Village' ? 'Village movement' : 'Forest movement'" @keydown="handleMovementKey">
-          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" />
-          <p class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
+        <div ref="movement" class="movement-area" tabindex="0"
+             :aria-label="regionNames[game.location] + ' movement'" role="region" aria-describedby="movement-help" @keydown="handleMovementKey">
+          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :boss-defeated="bossDefeated" />
+          <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
           <div class="movement-controls" role="group" aria-label="Move around region">
             <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
-                    class="secondary" :disabled="!game.hp || !!game.enemy" @click="move(direction)">
+                    class="secondary" :disabled="!game.hp || !!game.enemy" :aria-label="'Move ' + direction" @click="move(direction)">
               {{ direction }}
             </button>
           </div>
@@ -50,14 +50,15 @@
         </div>
         <div class="world-content">
           <div class="world-heading">
-            <h2 id="location-heading">{{ game.location === 'Village' ? 'Oakwood Village' : 'Whispering Forest' }}</h2>
+            <h2 id="location-heading">{{ regionNames[game.location] }}</h2>
             <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
           </div>
           <p class="scene-status" role="status">{{ sceneStatus }}</p>
           <div v-if="activeEnemy && game.hp" class="enemy-health">
-            <span aria-hidden="true">{{ activeEnemy.icon }}</span>
+            <span :key="combatAnimationKey" class="enemy-sprite" :class="{ 'combat-pulse': preferences.motion && combatAnimationKey > 0 }"><PixelSprite :name="activeEnemy.id" /></span>
             <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
           </div>
+          <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
           <p v-if="activeEnemy && game.hp" class="muted">
             Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
           </p>
@@ -102,14 +103,15 @@
             <p class="trade-status" role="status">{{ tradeMessage }}</p>
           </section>
           <div class="actions">
-            <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore forest' }}</button>
-            <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
+            <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
+            <button ref="attackButton" v-if="game.location !== 'Village'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
             <template v-if="activeEnemy && game.hp">
               <button class="secondary" @click="act('defend')">Defend</button>
               <button class="secondary" @click="act('flee')">Flee</button>
             </template>
             <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
-            <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
+            <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canEnterCave" @click="act('enterCave')">Enter Goblin Cave</button>
+            <button v-if="game.location !== 'Village'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
         </div>
@@ -130,6 +132,16 @@
             <button v-if="questStatus(id) === 'Available'" class="secondary" :disabled="!canAccept(id)" @click="questAction('accept', id)">Accept near {{ npcName(quest.giver) }}</button>
             <button v-else-if="questStatus(id) === 'Complete'" class="secondary" :disabled="!canClaim(id)" @click="questAction('claim', id)">Claim near {{ npcName(quest.giver) }}</button>
           </article>
+        </section>
+        <section class="kit" aria-labelledby="progress-heading">
+          <h2 id="progress-heading">Achievements</h2>
+          <p class="muted">Battles won: {{ game.statistics.victories }} · Defeats: {{ game.statistics.defeats }} · Tiles walked: {{ game.statistics.steps }}</p>
+          <ul class="achievement-list">
+            <li v-for="achievement in achievements" :key="achievement.title">
+              <div><strong>{{ achievement.title }}</strong><small>{{ achievement.detail }}</small></div>
+              <span class="location-tag">{{ achievement.unlocked ? 'Earned' : 'Locked' }}</span>
+            </li>
+          </ul>
         </section>
         <section class="log-panel" aria-labelledby="log-heading">
           <h2 id="log-heading">Adventure log</h2>
@@ -166,6 +178,14 @@
       </aside>
     </div>
 
+    <section class="save-panel" aria-labelledby="preferences-heading">
+      <h2 id="preferences-heading">Game preferences</h2>
+      <div class="preference-controls">
+        <label><input type="checkbox" v-model="preferences.sound" @change="persistPreferences"> Combat sound effects</label>
+        <label><input type="checkbox" v-model="preferences.motion" @change="persistPreferences"> Combat animations (respects reduced motion)</label>
+      </div>
+      <p v-if="preferenceMessage" class="file-message" role="status">{{ preferenceMessage }}</p>
+    </section>
     <section class="save-panel" aria-labelledby="save-heading">
       <div>
         <h2 id="save-heading">Save management</h2>
@@ -185,18 +205,21 @@
 <script>
 import { gameState } from '../gameState.js'
 import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost } from '../game.js'
-import { enemyById } from '../enemies.js'
+import { enemyById, enraged } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
-import { villageNpcs, canTalkToNpc, villageInn } from '../villageMap.js'
+import PixelSprite from '../components/PixelSprite.vue'
+import { achievements } from '../progress.js'
+import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
+import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, movementDirection } from '../villageMap.js'
 import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
-import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation } from '../quests.js'
+import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId } from '../quests.js'
 
 export default {
   name: 'home',
-  components: { VillageMap },
+  components: { VillageMap, PixelSprite },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
+    return { regionNames, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
   },
   computed: {
     game() { return this.session.game },
@@ -208,10 +231,17 @@ export default {
     saveStatus() { return this.session.saveStatus },
     activeEnemy() { return this.game.enemy ? enemyById(this.game.enemyId) : null },
     availableEnemy() { return rules.encounterAt(this.game) },
+    caveUnlocked() { return caveUnlocked(this.game) },
+    canEnterCave() { return rules.canEnterCave(this.game) },
+    bossDefeated() { return bossDefeated(this.game) },
+    bossEnraged() { return enraged(this.activeEnemy, this.game.enemy) },
+    achievements() { return achievements(this.game) },
     sceneStatus() {
       if (!this.game.hp) return 'You were defeated. Return to the village to recover.'
       if (this.activeEnemy) return this.activeEnemy.name + ' approaches! Health: ' + this.game.enemy + '/' + this.activeEnemy.maxHp
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
+      if (atCaveEntrance(this.game)) return this.caveUnlocked ? 'The cave is open. Enter when you are ready.' : caveUnlockHint
+      if (this.game.location === 'Cave' && this.bossDefeated && !this.availableEnemy) return questStatus(this.game, caveQuestId) === 'Claimed' ? 'The chieftain is defeated. The remaining cave creatures can still be encountered.' : 'The chieftain is defeated! Return to Elder Mira to claim your reward.'
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
     conversation() { return npcConversation(this.game, this.talkingTo) },
@@ -255,24 +285,38 @@ export default {
       }
     },
     handleMovementKey(event) {
-      if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !this.game.hp || this.game.enemy) return
-      const keys = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' }
-      const key = event.key.toLowerCase()
-      if (!Object.hasOwn(keys, key)) return
+      if (!this.game.hp || this.game.enemy) return
+      const direction = movementDirection(event)
+      if (!direction) return
       event.preventDefault()
-      this.move(keys[key])
+      this.move(direction)
     },
     record(message) {
       if (!message) return
       this.events.unshift({ id: this.nextEventId++, message })
       if (this.events.length > 10) this.events.pop()
     },
+    persistPreferences() {
+      this.preferenceMessage = savePreferences(this.preferences) ? '' : 'Preferences could not be saved on this device.'
+    },
     act(action) {
+      const inCombat = !!this.game.enemy
       this.tradeMessage = ''
       this.talkingTo = null
       this.movementStatus = ''
       this.fileMessage = ''
-      this.record(gameState.act(action))
+      const message = gameState.act(action)
+      this.record(message)
+      if (message && action === 'explore' && this.game.enemy) {
+        this.combatAnimationKey = 0
+        this.$nextTick(() => this.$refs.attackButton?.focus({ preventScroll: true }))
+      } else if (message && ((inCombat && !this.game.enemy) || ['enterCave', 'leave', 'rest'].includes(action))) {
+        this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
+      }
+      if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
+        this.combatAnimationKey++
+        if (this.preferences.sound) playCombatSound(action === 'attack' && !this.game.enemy && this.game.location !== 'Village')
+      }
     },
     downloadSave() {
       this.fileMessage = ''
@@ -353,8 +397,8 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .world { overflow: hidden; }
 .movement-area:focus-visible { outline: 2px solid #e9d39d; outline-offset: -3px; }
 .movement-help { margin: 12px 14px 8px; color: var(--muted); font-size: .85rem; }
-.movement-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
-.movement-controls button { min-width: 44px; text-transform: capitalize; }
+.movement-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 14px 14px; }
+.movement-controls button { min-width: 44px; min-height: 44px; padding: 8px 4px; text-transform: capitalize; touch-action: manipulation; }
 .movement-status { min-height: 1.4em; margin: 0 14px 12px; color: #e9d39d; font-size: .85rem; }
 .world-content, .log-panel, .kit { padding: 20px; }
 .side-panel { display: grid; gap: 16px; min-width: 0; }
@@ -398,7 +442,17 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .dialogue-topic { padding-top: 10px; margin-top: 10px; border-top: 1px solid #526b59; }
 .dialogue-topic h4 { margin: 0 0 6px; color: #e9d39d; font-size: .95rem; }
 .enemy-health { display: flex; align-items: center; gap: 12px; margin: -10px 0 18px; padding: 10px 14px; border: 1px solid #b97869; border-radius: 8px; background: #3c2c27; }
-.enemy-health span { font-size: 1.7rem; }
+.enemy-sprite { width: 48px; height: 48px; flex: 0 0 48px; }
+.boss-warning { color: #ffd4ab; font-weight: 600; }
+.combat-pulse { animation: combat-pulse .22s ease-out; }
+@keyframes combat-pulse { 0% { transform: translateX(-3px); opacity: .7; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .combat-pulse { animation: none; } }
+.achievement-list { list-style: none; padding: 0; margin: 0; }
+.achievement-list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.achievement-list small { display: block; color: var(--muted); }
+.preference-controls { display: grid; gap: 8px; }
+.preference-controls label { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.preference-controls input { width: 22px; height: 22px; accent-color: #dce9b6; }
 .enemy-health progress { margin: 0; accent-color: #e4a28d; }
 .enemy-health progress::-webkit-progress-value { background: #e4a28d; }
 .enemy-health progress::-moz-progress-bar { background: #e4a28d; }
@@ -429,6 +483,7 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .stats { gap: 8px; }
   .stat, .world-content, .log-panel, .kit { padding: 14px; }
   .actions { display: grid; grid-template-columns: 1fr; }
+  .movement-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .save-panel { padding: 14px; }
   .save-actions { display: grid; grid-template-columns: 1fr; }
 }

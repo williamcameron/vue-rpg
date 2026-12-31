@@ -4,14 +4,14 @@
     <p>A local, single-player fantasy RPG. Begin in Oakwood Village, venture into the Whispering Forest and build your fortune one encounter at a time.</p>
     <section>
       <h2>How to play</h2>
-      <p>In Oakwood Village or Whispering Forest, focus the map movement area and use arrow keys or WASD, or tap the direction buttons. Trees, buildings and the well block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
+      <p>In Oakwood Village, Whispering Forest or Goblin Cave, focus the map movement area or a direction button and use arrow keys or WASD, or tap the direction buttons. Trees, buildings, the well and cave walls block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
       <ol>
         <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter to encounter a goblin with 9 health. After battle, walk to marked enemy sites to encounter goblins, moss slimes, wild wolves, thorn wisps and stone beetles.</li>
         <li><strong>Attack:</strong> deal 3 damage at level 1 with the starter sword, increasing by 1 per level plus equipment bonuses. Surviving enemies strike back according to their type; check their remaining health before attacking again.</li>
         <li><strong>Defend:</strong> take half the enemy's damage after defence, rounded up, for this turn.</li>
         <li><strong>Use healing potion:</strong> while injured, spend one potion to restore up to 8 health. In combat, the enemy then strikes back; outside combat you heal without retaliation.</li>
         <li><strong>Flee:</strong> end the encounter without rewards and resume exploring from your current tile.</li>
-        <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return without restoring health. You cannot travel through the gate during combat.</li>
+        <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return to the village without restoring health, or from the cave entrance to return to the forest. You cannot travel through the gate during combat.</li>
         <li><strong>Village inn:</strong> walk beside the inn at tile (5, 1) to restore missing health for 3 gold without changing your position. The free Return &amp; rest action still returns you to the village gate.</li>
         <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to its current maximum.</li>
       </ol>
@@ -26,7 +26,11 @@
         <li><strong>Wolf watch:</strong> accept from Mira, defeat two wild wolves and return to her (9 gold).</li>
         <li><strong>A sturdy shell:</strong> accept from Bram, collect a stone beetle shell, deliver it and claim your reward from Bram (8 gold).</li>
       </ul>
+      <h3>Goblin Cave</h3>
+      <p>Reach level 3 (60 XP), claim Forest supplies and accept The cave champion from Mira. Walk to the cave entrance at forest tile (8, 5), then choose Enter Goblin Cave. Fight cave bats and goblin guards at marked sites. The chieftain is at (7, 5) and deals two extra damage once its health reaches half. Equip an upgraded sword, armour and shield, and carry potions. The chieftain awards 24 gold, 30 XP and a chieftain medal (+2 attack) once; return to Mira for an additional 15 gold. After claiming the reward you can keep exploring.</p>
       <p>Only victories and loot earned after acceptance count. Quest progress saves automatically, and each reward can be claimed only once.</p>
+      <p>Achievements are earned from saved battle wins, steps, levels, quest claims and the boss victory. Counts from earlier releases start at zero for new recorded activity; existing level and quest milestones still count.</p>
+      <p>In Game preferences, enable optional combat sound effects (off by default) or turn combat animations off. Reduced-motion system settings always suppress the animation. Preferences stay on this browser and are separate from exported saves.</p>
       <p>The adventure log displays your ten most recent actions during your current visit. It is not saved.</p>
     </section>
     <section>

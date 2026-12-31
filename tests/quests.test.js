@@ -106,8 +106,10 @@ test('nearby conversations offer valid quest choices and track progress without 
   const game = { ...rules.fresh(), position: elder }
   const initial = JSON.stringify(game)
   const elderTopics = npcConversation(game, 'elder').quests
-  assert.deepEqual(elderTopics.map(topic => topic.id), ['forest-supplies', 'wolf-watch'])
-  assert.ok(elderTopics.every(topic => topic.choices[0].action === 'accept'))
+  assert.deepEqual(elderTopics.map(topic => topic.id), ['forest-supplies', 'wolf-watch', 'cave-champion'])
+  assert.ok(elderTopics.slice(0, 2).every(topic => topic.choices[0].action === 'accept'))
+  assert.deepEqual(elderTopics[2].choices, [])
+  assert.match(elderTopics[2].message, /Reach level 3/)
   assert.equal(JSON.stringify(game), initial)
   assert.equal(npcConversation(game, 'merchant'), null)
   assert.equal(npcConversation(game, 'unknown'), null)
@@ -148,7 +150,7 @@ test('nearby conversations offer valid quest choices and track progress without 
 
 test('three starter quests use existing encounters, persist independently and reward once', () => {
   const wolf = 'wolf-watch', shell = 'beetle-shell'
-  assert.equal(Object.keys(questDefinitions).length, 3)
+  assert.equal(Object.keys(questDefinitions).filter(key => questStatus(rules.fresh(), key) === 'Available').length, 3)
   let game = accepted()
   // Preserve an existing Forest supplies save with partial progress.
   fight(game, { x: 0, y: 0 })

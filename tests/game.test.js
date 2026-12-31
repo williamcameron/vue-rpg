@@ -151,8 +151,8 @@ test('village movement respects terrain, boundaries and encounter state', () => 
 })
 
 test('five forest encounter sites are unique and walkable, and only start a battle at that site', () => {
-  assert.equal(enemyTypes.length, 5)
-  assert.equal(new Set(enemyTypes.map(enemy => enemy.id)).size, 5)
+  assert.equal(forestEncounters.length, 5)
+  assert.equal(new Set(enemyTypes.map(enemy => enemy.id)).size, enemyTypes.length)
   assert.equal(new Set(forestEncounters.map(site => site.x + ',' + site.y)).size, 5)
   for (const site of forestEncounters) {
     const enemy = enemyById(site.enemyId)
@@ -259,7 +259,7 @@ test('previously defeated version 1 and 2 saves recover with earned progress int
 })
 
 test('enemy rewards match the initial balance and only award on victory', () => {
-  assert.deepEqual(enemyTypes.map(({ id, rewards }) => [id, rewards]), [
+  assert.deepEqual(forestEncounters.map(site => enemyById(site.enemyId)).map(({ id, rewards }) => [id, rewards]), [
     ['goblin', { gold: 3, xp: 5, loot: { 'iron-sword': 1 } }],
     ['moss-slime', { gold: 2, xp: 3, loot: { 'moss-gel': 1 } }],
     ['wild-wolf', { gold: 5, xp: 8, loot: { 'wolf-pelt': 1 } }],
