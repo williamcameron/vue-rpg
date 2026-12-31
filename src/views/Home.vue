@@ -74,7 +74,18 @@
                 <button class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
               </li>
             </ul>
-            <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
+            <section v-if="conversation" class="dialogue" aria-label="Conversation">
+              <p role="status">{{ conversation.greeting }}</p>
+              <article v-for="topic in conversation.quests" :key="topic.id" class="dialogue-topic">
+                <h4>{{ topic.title }}</h4>
+                <p>{{ topic.message }}</p>
+                <div v-if="topic.choices.length" class="actions">
+                  <button v-for="choice in topic.choices" :key="choice.action + ':' + choice.index"
+                          class="secondary" :aria-label="choice.label + ': ' + topic.title"
+                          @click="questAction(choice.action, topic.id, choice.index)">{{ choice.label }}</button>
+                </div>
+              </article>
+            </section>
           </section>
           <section v-if="atMerchant" class="villagers shop" aria-labelledby="shop-heading">
             <h3 id="shop-heading">Merchant Bram’s shop</h3>
@@ -177,15 +188,15 @@ import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingC
 import { enemyById } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
-import { villageNpcs, canTalkToNpc, villageDialogue, villageInn } from '../villageMap.js'
+import { villageNpcs, canTalkToNpc, villageInn } from '../villageMap.js'
 import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
-import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest } from '../quests.js'
+import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation } from '../quests.js'
 
 export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
   },
   computed: {
     game() { return this.session.game },
@@ -203,6 +214,7 @@ export default {
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
+    conversation() { return npcConversation(this.game, this.talkingTo) },
     atInn() { return canTalkToNpc(this.game, villageInn) },
     canHealAtInn() { return rules.canHealAtInn(this.game) },
     atMerchant() { return canVisitMerchant(this.game) },
@@ -226,16 +238,16 @@ export default {
     equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
     talk(npc) {
-      const message = villageDialogue(this.game, npc.id)
-      if (!message) return
-      this.dialogue = message
-      this.record(message)
+      const conversation = npcConversation(this.game, npc.id)
+      if (!conversation) return
+      this.talkingTo = npc.id
+      this.record(conversation.greeting)
     },
     move(direction) {
       this.tradeMessage = ''
       this.fileMessage = ''
       if (gameState.move(direction)) {
-        this.dialogue = ''
+        this.talkingTo = null
         const { x, y } = this.game.position
         this.movementStatus = 'Moved ' + direction + ' to tile (' + x + ', ' + y + ').'
       } else {
@@ -257,7 +269,7 @@ export default {
     },
     act(action) {
       this.tradeMessage = ''
-      this.dialogue = ''
+      this.talkingTo = null
       this.movementStatus = ''
       this.fileMessage = ''
       this.record(gameState.act(action))
@@ -292,7 +304,7 @@ export default {
       }
       try {
         if (gameState.importSave(await file.text(), () => window.confirm('Replace your current adventure with this backup?'))) {
-          this.dialogue = ''
+          this.talkingTo = null
           this.tradeMessage = ''
           this.movementStatus = ''
           this.events = []
@@ -306,7 +318,7 @@ export default {
     reset() {
       if (window.confirm('Reset all adventure progress?')) {
         this.fileMessage = ''
-        this.dialogue = ''
+        this.talkingTo = null
         this.tradeMessage = ''
         this.movementStatus = ''
         gameState.reset()
@@ -381,6 +393,10 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .villager-list li div { min-width: 0; }
 .villager-list span.muted { display: block; font-size: .8rem; margin-top: 3px; }
 .dialogue { margin: 6px 0 0; padding: 12px; background: #283d2e; border-left: 3px solid #e9d39d; color: #f2f4e9; font-size: .9rem; overflow-wrap: anywhere; }
+.dialogue p { margin: 0 0 10px; }
+.dialogue > p:last-child, .dialogue-topic p:last-child { margin-bottom: 0; }
+.dialogue-topic { padding-top: 10px; margin-top: 10px; border-top: 1px solid #526b59; }
+.dialogue-topic h4 { margin: 0 0 6px; color: #e9d39d; font-size: .95rem; }
 .enemy-health { display: flex; align-items: center; gap: 12px; margin: -10px 0 18px; padding: 10px 14px; border: 1px solid #b97869; border-radius: 8px; background: #3c2c27; }
 .enemy-health span { font-size: 1.7rem; }
 .enemy-health progress { margin: 0; accent-color: #e4a28d; }

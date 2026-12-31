@@ -1,14 +1,32 @@
 import { removeItem } from './items.js'
-import { villageNpcs, canTalkToNpc } from './villageMap.js'
+import { villageNpcs, canTalkToNpc, villageDialogue } from './villageMap.js'
 
 export const questDefinitions = {
   'forest-supplies': {
     title: 'Forest supplies', giver: 'elder', rewardGold: 6,
     description: 'Help Elder Mira make the forest safer and bring supplies to Merchant Bram.',
+    offer: 'The forest is growing dangerous. Defeat a goblin and bring moss gel to Bram for the village supplies.',
     objectives: [
       { type: 'kill', target: 'goblin', quantity: 1, label: 'Defeat a goblin' },
       { type: 'collect', target: 'moss-gel', quantity: 1, label: 'Collect moss gel from a slime' },
       { type: 'deliver', target: 'moss-gel', quantity: 1, npc: 'merchant', label: 'Deliver moss gel to Merchant Bram' }
+    ]
+  },
+  'wolf-watch': {
+    title: 'Wolf watch', giver: 'elder', rewardGold: 9,
+    description: 'Protect the village paths by defeating two wild wolves in the forest.',
+    offer: 'Travellers have reported wolves on the woodland paths. Can you drive two of them away?',
+    objectives: [
+      { type: 'kill', target: 'wild-wolf', quantity: 2, label: 'Defeat wild wolves' }
+    ]
+  },
+  'beetle-shell': {
+    title: 'A sturdy shell', giver: 'merchant', rewardGold: 8,
+    description: 'Collect a stone beetle shell and deliver it to Merchant Bram.',
+    offer: 'I am experimenting with sturdier gear. Bring me a fresh stone beetle shell from the forest.',
+    objectives: [
+      { type: 'collect', target: 'beetle-shell', quantity: 1, label: 'Collect a beetle shell from a stone beetle' },
+      { type: 'deliver', target: 'beetle-shell', quantity: 1, npc: 'merchant', label: 'Deliver the shell to Merchant Bram' }
     ]
   }
 }
@@ -82,6 +100,51 @@ export function claimQuest(game, id) {
   game.gold += definition(id).rewardGold
   game.quests[id].claimed = true
   return true
+}
+
+// Conversations are derived from the same quest rules as the journal, not stored scripts.
+export function npcConversation(game, npcId) {
+  const greeting = villageDialogue(game, npcId)
+  if (!greeting) return null
+
+  const quests = []
+  for (const [id, quest] of Object.entries(questDefinitions)) {
+    const status = questStatus(game, id)
+    const choices = []
+    const isGiver = quest.giver === npcId
+    const deliveries = status === 'In progress'
+      ? quest.objectives.flatMap((objective, index) =>
+        objective.type === 'deliver' && objective.npc === npcId && game.quests[id].progress[index] < objective.quantity
+          ? [{ objective, index }] : [])
+      : []
+    if (!isGiver && !deliveries.length) continue
+
+    let message
+    if (isGiver) {
+      if (status === 'Available') {
+        message = quest.offer + ' Reward: ' + quest.rewardGold + ' gold.'
+        if (canAcceptQuest(game, id)) choices.push({ action: 'accept', label: 'Accept quest' })
+      } else if (status === 'Complete') {
+        message = 'You have completed every objective. Your reward is ' + quest.rewardGold + ' gold.'
+        if (canClaimQuest(game, id)) choices.push({ action: 'claim', label: 'Claim reward' })
+        else message += ' You cannot carry any more gold right now.'
+      } else if (status === 'Claimed') {
+        message = 'Thank you again for your help.'
+      } else {
+        const remaining = quest.objectives.filter((objective, index) => game.quests[id].progress[index] < objective.quantity)
+        message = 'Still to do: ' + remaining.map(objective => objective.label).join(' · ') + '.'
+      }
+    } else {
+      message = 'I am waiting for your delivery.'
+    }
+
+    for (const { objective, index } of deliveries) {
+      if (canDeliverQuest(game, id, index)) choices.push({ action: 'deliver', index, label: objective.label })
+      else message += ' Complete the earlier objectives and bring the required item before delivering.'
+    }
+    quests.push({ id, title: quest.title, message, choices })
+  }
+  return { greeting, quests }
 }
 
 // Absent quest state is handled by the caller for older saves. Explicit state must be valid.

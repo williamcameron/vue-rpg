@@ -1,6 +1,6 @@
 # Oakwood Chronicles
 
-A local-only fantasy RPG built with Vue 3 and Vite. Explore the forest, fight goblins, earn gold and experience, and recover in Oakwood Village. Progress is saved in browser localStorage; no account or backend is needed. The in-game About page explains controls and current features.
+A local-only fantasy RPG built with Vue 3 and Vite. Explore the forest, battle five enemy types, take on three starter quests by talking to villagers, earn gold and experience, and recover in Oakwood Village. Progress is saved in browser localStorage; no account or backend is needed. The in-game About page explains controls and current features.
 
 Use Node.js 22 (22.13 or later).
 

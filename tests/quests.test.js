@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { questStatus, canAcceptQuest, acceptQuest, canDeliverQuest, deliverQuest, canClaimQuest, claimQuest } from '../src/quests.js'
+import { questDefinitions, npcConversation, questStatus, canAcceptQuest, acceptQuest, canDeliverQuest, deliverQuest, canClaimQuest, claimQuest } from '../src/quests.js'
 
 const id = 'forest-supplies'
 const elder = { x: 2, y: 2 }
@@ -100,4 +100,97 @@ test('older saves have an empty quest journal and invalid explicit quest states 
     { [id]: { progress: [1, 0, 0], claimed: true } }, { [id]: { progress: [1, 1, 0], claimed: 'false' } }]) {
     assert.equal(rules.decode(JSON.stringify({ ...old, quests: invalid })), null)
   }
+})
+
+test('nearby conversations offer valid quest choices and track progress without changing the save', () => {
+  const game = { ...rules.fresh(), position: elder }
+  const initial = JSON.stringify(game)
+  const elderTopics = npcConversation(game, 'elder').quests
+  assert.deepEqual(elderTopics.map(topic => topic.id), ['forest-supplies', 'wolf-watch'])
+  assert.ok(elderTopics.every(topic => topic.choices[0].action === 'accept'))
+  assert.equal(JSON.stringify(game), initial)
+  assert.equal(npcConversation(game, 'merchant'), null)
+  assert.equal(npcConversation(game, 'unknown'), null)
+
+  acceptQuest(game, id)
+  let topic = npcConversation(game, 'elder').quests.find(topic => topic.id === id)
+  assert.equal(topic.choices.length, 0)
+  assert.match(topic.message, /Defeat a goblin/)
+  game.position = merchant
+  topic = npcConversation(game, 'merchant').quests.find(topic => topic.id === id)
+  assert.equal(topic.choices.length, 0)
+  assert.match(topic.message, /earlier objectives/)
+
+  fight(game, { x: 0, y: 0 })
+  fight(game, { x: 1, y: 2 })
+  rules.rest(game)
+  game.position = merchant
+  topic = npcConversation(game, 'merchant').quests.find(topic => topic.id === id)
+  assert.deepEqual(topic.choices.map(({ action, index }) => ({ action, index })), [{ action: 'deliver', index: 2 }])
+  assert.equal(deliverQuest(game, id, topic.choices[0].index), true)
+  game.position = elder
+  topic = npcConversation(game, 'elder').quests.find(topic => topic.id === id)
+  assert.equal(topic.choices[0].action, 'claim')
+  assert.equal(claimQuest(game, id), true)
+  topic = npcConversation(game, 'elder').quests.find(topic => topic.id === id)
+  assert.equal(topic.choices.length, 0)
+  assert.match(topic.message, /Thank you/)
+
+  game.enemy = 9
+  assert.equal(npcConversation(game, 'elder'), null)
+  game.enemy = 0
+  game.hp = 0
+  assert.equal(npcConversation(game, 'elder'), null)
+  game.hp = 20
+  game.location = 'Forest'
+  assert.equal(npcConversation(game, 'elder'), null)
+})
+
+test('three starter quests use existing encounters, persist independently and reward once', () => {
+  const wolf = 'wolf-watch', shell = 'beetle-shell'
+  assert.equal(Object.keys(questDefinitions).length, 3)
+  let game = accepted()
+  // Preserve an existing Forest supplies save with partial progress.
+  fight(game, { x: 0, y: 0 })
+  rules.rest(game)
+  game.position = elder
+  game = rules.load(JSON.stringify(game))
+  assert.deepEqual(game.quests[id].progress, [1, 0, 0])
+  assert.equal(questStatus(game, wolf), 'Available')
+  assert.equal(acceptQuest(game, wolf), true)
+  assert.equal(acceptQuest(game, shell), false)
+  game.position = merchant
+  assert.equal(acceptQuest(game, shell), true)
+  assert.equal(rules.equip(game, 'weapon', 'iron-sword'), true)
+
+  fight(game, { x: 5, y: 2 })
+  assert.deepEqual(game.quests[wolf].progress, [1])
+  assert.deepEqual(game.quests[shell].progress, [0, 0])
+  rules.rest(game)
+  fight(game, { x: 5, y: 2 })
+  assert.equal(questStatus(game, wolf), 'Complete')
+  rules.rest(game)
+  fight(game, { x: 7, y: 5 })
+  assert.deepEqual(game.quests[shell].progress, [1, 0])
+  assert.equal(game.inventory['beetle-shell'], 1)
+  rules.rest(game)
+
+  game = rules.load(JSON.stringify(game))
+  game.position = merchant
+  const shellTopic = npcConversation(game, 'merchant').quests.find(topic => topic.id === shell)
+  assert.equal(shellTopic.choices[0].action, 'deliver')
+  assert.equal(deliverQuest(game, shell, 1), true)
+  assert.equal(game.inventory['beetle-shell'], 0)
+  const gold = game.gold
+  assert.equal(claimQuest(game, shell), true)
+  assert.equal(game.gold, gold + 8)
+  assert.equal(claimQuest(game, wolf), false)
+  game.position = elder
+  assert.equal(claimQuest(game, wolf), true)
+  game = rules.load(JSON.stringify(game))
+  assert.equal(game.gold, gold + 17)
+  assert.equal(claimQuest(game, wolf), false)
+  assert.equal(questStatus(game, wolf), 'Claimed')
+  assert.equal(questStatus(game, shell), 'Claimed')
+  assert.deepEqual(game.quests[id].progress, [1, 0, 0])
 })
