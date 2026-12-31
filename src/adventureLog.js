@@ -30,6 +30,7 @@ export function describeAction(action, before, after) {
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
   if (action === 'leave' && before.location === 'Forest' && after.location === 'Village') return 'Returned to Oakwood Village through the gate.'
+  if (action === 'healAtInn' && after.hp > before.hp) return `Restored ${after.hp - before.hp} health at the inn for ${before.gold - after.gold} gold.`
   if (action === 'rest') return 'Rested in Oakwood Village. Health restored.'
   return null
 }

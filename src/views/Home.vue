@@ -69,6 +69,10 @@
                 <div><strong>{{ npc.name }}</strong><span class="muted">Tile ({{ npc.x }}, {{ npc.y }}) · {{ !game.hp ? 'Recover first' : canTalk(npc) ? 'Nearby' : 'Move closer' }}</span></div>
                 <button class="secondary" :disabled="!canTalk(npc)" :aria-label="'Talk to ' + npc.name" @click="talk(npc)">Talk</button>
               </li>
+              <li>
+                <div><strong>Village inn</strong><span class="muted">Tile ({{ villageInn.x }}, {{ villageInn.y }}) · {{ !atInn ? 'Move closer' : game.hp === maximumHealth ? 'Health full' : game.gold < innHealingCost ? 'Not enough gold' : 'Restore health here' }}</span></div>
+                <button class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
+              </li>
             </ul>
             <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
           </section>
@@ -154,18 +158,18 @@
 
 <script>
 import { gameState } from '../gameState.js'
-import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold } from '../game.js'
+import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost } from '../game.js'
 import { enemyById } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
-import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
+import { villageNpcs, canTalkToNpc, villageDialogue, villageInn } from '../villageMap.js'
 import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
 
 export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '' }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost }
   },
   computed: {
     game() { return this.session.game },
@@ -183,6 +187,8 @@ export default {
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
+    atInn() { return canTalkToNpc(this.game, villageInn) },
+    canHealAtInn() { return rules.canHealAtInn(this.game) },
     atMerchant() { return canVisitMerchant(this.game) },
     canExplore() { return rules.canExplore(this.game) },
     canUsePotion() { return rules.canUsePotion(this.game) },

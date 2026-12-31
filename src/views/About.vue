@@ -12,6 +12,7 @@
         <li><strong>Use healing potion:</strong> while injured, spend one potion to restore up to 8 health. In combat, the enemy then strikes back; outside combat you heal without retaliation.</li>
         <li><strong>Flee:</strong> end the encounter without rewards and resume exploring from your current tile.</li>
         <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return without restoring health. You cannot travel through the gate during combat.</li>
+        <li><strong>Village inn:</strong> walk beside the inn at tile (5, 1) to restore missing health for 3 gold without changing your position. The free Return &amp; rest action still returns you to the village gate.</li>
         <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to its current maximum.</li>
       </ol>
       <p>Each victory earns the enemy’s displayed gold and XP rewards once. Goblins drop an iron sword. Thorn wisps and stone beetles also drop one healing potion; moss slimes, wild wolves and stone beetles drop materials. If defeated, you automatically return to Oakwood Village with full health, keeping previously earned gold, XP and inventory but earning no encounter rewards. Visit a marked encounter tile to begin another battle.</p>

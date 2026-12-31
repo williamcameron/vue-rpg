@@ -1,9 +1,10 @@
-import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn } from './villageMap.js'
 import { enemyById, forestEnemyAt } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 export const levelCap = 10
+export const innHealingCost = 3
 export const maxHp = level => 20 + 2 * (level - 1)
 const starterEquipment = () => ({ weapon: 'wooden-sword', armour: null, shield: null, accessory: null })
 const equipmentBonus = (equipment, stat) => equipmentSlots.reduce((total, slot) => total + (itemDefinitions[equipment[slot]]?.[stat] ?? 0), 0)
@@ -145,6 +146,15 @@ export default {
     if (!combatEnemy(s)) return
     s.enemy = 0
     s.enemyId = null
+  },
+  canHealAtInn(s) {
+    return canTalkToNpc(s, villageInn) && s.hp < maxHp(s.level) &&
+      nonNegativeInteger(s.gold) && s.gold >= innHealingCost
+  },
+  healAtInn(s) {
+    if (!this.canHealAtInn(s)) return
+    s.gold -= innHealingCost
+    s.hp = maxHp(s.level)
   },
   rest(s) {
     s.location = 'Village'

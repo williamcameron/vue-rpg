@@ -72,7 +72,7 @@ export function createGameState(getStorage = () => window.localStorage) {
   return {
     state: readonly(state),
     act(action) {
-      if (!['explore', 'attack', 'defend', 'potion', 'flee', 'rest', 'leave'].includes(action)) return null
+      if (!['explore', 'attack', 'defend', 'potion', 'flee', 'rest', 'leave', 'healAtInn'].includes(action)) return null
       const before = { ...state.game, inventory: { ...state.game.inventory } }
       const previous = JSON.stringify(state.game)
       rules[action](state.game)

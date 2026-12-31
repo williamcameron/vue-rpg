@@ -324,3 +324,17 @@ test('merchant transactions persist inventory and gold together; invalid trades 
   assert.equal(after.inventory['healing-potion'], 2)
   assert.deepEqual(writes, [backupKey, key, backupKey, key])
 })
+
+test('inn saves payment and restored health together and does not charge twice on reload', () => {
+  const start = { ...rules.fresh(), hp: 5, gold: 6, position: { x: 5, y: 2 } }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.act('healAtInn'), 'Restored 15 health at the inn for 3 gold.')
+  assert.deepEqual(writes, [backupKey, key])
+  const saved = JSON.parse(data.get(key))
+  assert.deepEqual(saved, { ...start, hp: 20, gold: 3 })
+  const restored = createGameState(() => storage)
+  assert.deepEqual(restored.state.game, saved)
+  assert.equal(restored.act('healAtInn'), null)
+  assert.equal(writes.length, 2)
+})

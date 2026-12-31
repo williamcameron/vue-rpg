@@ -393,3 +393,24 @@ test('blocked potion attempts leave health, quantities and other state unchanged
     assert.equal(describeAction('potion', prev, s), null)
   }
 })
+
+test('inn healing restores level-specific health without moving or altering loot', () => {
+  const s = { ...rules.fresh(), level: 2, xp: 20, hp: 7, gold: 3, position: { x: 5, y: 2 } }
+  const before = structuredClone(s)
+  assert.equal(rules.canHealAtInn(s), true)
+  rules.healAtInn(s)
+  assert.deepEqual(s, { ...before, gold: 0, hp: 22 })
+  assert.equal(describeAction('healAtInn', before, s), 'Restored 15 health at the inn for 3 gold.')
+  assert.equal(rules.canHealAtInn(s), false)
+})
+
+test('inn rejects distant, defeated, full-health, combat and unaffordable visits', () => {
+  for (const blocked of [{ position: { x: 0, y: 0 } }, { location: 'Forest' }, { enemy: 9 },
+    { hp: 20 }, { hp: 0 }, { gold: 2 }, { gold: 3.5 }]) {
+    const s = { ...rules.fresh(), hp: 5, gold: 3, position: { x: 5, y: 2 }, ...blocked }
+    const before = structuredClone(s)
+    assert.equal(rules.canHealAtInn(s), false)
+    rules.healAtInn(s)
+    assert.deepEqual(s, before)
+  }
+})

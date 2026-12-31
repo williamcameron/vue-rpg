@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Add village inn healing for 3 gold without moving the player, retaining free gate recovery and validating location, health and funds (roadmap [#102](https://github.com/williamcameron/vue-rpg/issues/102)).
+
 - Open Merchant Bram’s village shop with gold-priced gear and potions, sellable loot, protected equipped items and validated persistent transactions (roadmap [#101](https://github.com/williamcameron/vue-rpg/issues/101)).
 
 - Allow healing potions in the village and forest outside combat, retain combat retaliation, and validate health and stack bounds with accurate recovery messages (roadmap [#100](https://github.com/williamcameron/vue-rpg/issues/100)).
