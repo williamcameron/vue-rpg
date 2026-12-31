@@ -9,7 +9,11 @@ export const itemDefinitions = {
   'moss-gel': { name: 'Moss gel', type: 'Material', description: 'A sticky residue collected from moss slimes.' },
   'wolf-pelt': { name: 'Wolf pelt', type: 'Material', description: 'Thick fur collected from wild wolves.' },
   'beetle-shell': { name: 'Beetle shell', type: 'Material', description: 'A hard fragment from a stone beetle.' },
-  'chieftain-medal': { name: 'Chieftain medal', type: 'Accessory', attack: 2, description: 'A trophy from Goblin Cave. +2 attack.' }
+  'chieftain-medal': { name: 'Chieftain medal', type: 'Accessory', attack: 2, description: 'A trophy from Goblin Cave. +2 attack.' },
+  'frostweave-armour': { name: 'Frostweave armour', type: 'Armour', defence: 3, description: 'Layered winter armour from Ironpeak. +3 defence.' },
+  'ironpeak-blade': { name: 'Ironpeak blade', type: 'Weapon', attack: 4, description: 'A sharp mountain-forged sword. +4 attack.' },
+  'crag-shield': { name: 'Crag shield', type: 'Shield', defence: 2, description: 'A reinforced stone-and-iron shield. +2 defence.' },
+  'ironpeak-ore': { name: 'Ironpeak ore', type: 'Material', description: 'Dense metal recovered from an iron sentinel.' }
 }
 
 const validQuantity = quantity => Number.isSafeInteger(quantity) && quantity > 0

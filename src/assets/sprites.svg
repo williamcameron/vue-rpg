@@ -57,4 +57,18 @@
   <symbol id="goblin-chieftain" viewBox="0 0 16 16">
     <use href="#goblin"/><path fill="#b07c38" d="M3 0h2v2h2V0h2v2h2V0h2v5H3z"/><path fill="#f1ce77" d="M4 2h8v2H4z"/><path fill="#a74c4c" d="M3 10h10v5H3z"/><path fill="#f1ce77" d="M7 10h2v3H7z"/>
   </symbol>
+  <symbol id="frost-wolf" viewBox="0 0 16 16">
+    <path fill="#394959" d="M3 2h2v2h6V2h2v4h2v5h-3v3H4v-3H1V6h2z"/><path fill="#d9ecf0" d="M4 4h2v2h4V4h2v3h2v3h-3v3H5v-3H2V7h2z"/>
+    <path fill="#95b8cc" d="M3 7h3v1H3zM10 7h3v1h-3zM6 8h4v4H6z"/><path fill="#4c7699" d="M4 7h2v1H4zM10 7h2v1h-2zM7 10h2v1H7z"/>
+  </symbol>
+  <symbol id="iron-sentinel" viewBox="0 0 16 16">
+    <path fill="#303f4a" d="M5 0h6v2h2v3h2v7h-2v3H9v-3H7v3H3v-3H1V5h2V2h2z"/>
+    <path fill="#8497a6" d="M5 2h6v4H5zM2 6h3v5H2zM11 6h3v5h-3zM5 7h6v5H5zM4 12h2v2H4zM10 12h2v2h-2z"/>
+    <path fill="#b6d5e0" d="M5 3h6v1H5zM6 8h4v1H6z"/><path fill="#e6b466" d="M6 5h1v1H6zM9 5h1v1H9z"/>
+  </symbol>
+  <symbol id="crag-troll" viewBox="0 0 16 16">
+    <path fill="#33383e" d="M4 1h8v2h2v4h2v5h-3v3H9v-2H7v2H3v-3H0V7h2V3h2z"/>
+    <path fill="#7c8c8d" d="M4 3h8v4H4zM1 8h3v3H1zM12 8h3v3h-3zM4 8h8v5H4zM4 13h2v1H4zM10 13h2v1h-2z"/>
+    <path fill="#afbec0" d="M5 3h6v1H5zM3 5h2v1H3zM11 5h2v1h-2z"/><path fill="#c2e4a3" d="M5 5h2v1H5zM9 5h2v1H9z"/><path fill="#51483d" d="M5 10h6v2H5z"/>
+  </symbol>
 </svg>

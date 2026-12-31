@@ -6,7 +6,10 @@ export const enemyTypes = [
   { id: 'stone-beetle', name: 'Stone beetle', icon: '🪲', maxHp: 12, damage: 2, rewards: { gold: 6, xp: 10, loot: { 'healing-potion': 1, 'beetle-shell': 1 } } },
   { id: 'cave-bat', name: 'Cave bat', icon: '🦇', maxHp: 12, damage: 3, rewards: { gold: 5, xp: 10, loot: { 'healing-potion': 1 } } },
   { id: 'goblin-guard', name: 'Goblin guard', icon: '⚔', maxHp: 18, damage: 4, rewards: { gold: 8, xp: 15, loot: { 'iron-shield': 1 } } },
-  { id: 'goblin-chieftain', name: 'Goblin chieftain', icon: '👑', maxHp: 30, damage: 4, rageDamage: 2, rewards: { gold: 24, xp: 30, loot: { 'chieftain-medal': 1 } } }
+  { id: 'goblin-chieftain', name: 'Goblin chieftain', icon: '👑', maxHp: 30, damage: 4, rageDamage: 2, rewards: { gold: 24, xp: 30, loot: { 'chieftain-medal': 1 } } },
+  { id: 'frost-wolf', name: 'Frost wolf', maxHp: 32, damage: 7, rewards: { gold: 14, xp: 30, loot: { 'frostweave-armour': 1, 'healing-potion': 1 } } },
+  { id: 'iron-sentinel', name: 'Iron sentinel', maxHp: 42, damage: 8, rewards: { gold: 18, xp: 40, loot: { 'ironpeak-blade': 1, 'ironpeak-ore': 1 } } },
+  { id: 'crag-troll', name: 'Crag troll', maxHp: 52, damage: 9, rewards: { gold: 24, xp: 55, loot: { 'crag-shield': 1, 'healing-potion': 1 } } }
 ]
 
 export const forestEncounters = [
@@ -22,7 +25,12 @@ export const caveEncounters = [
   { x: 6, y: 2, enemyId: 'goblin-guard' },
   { x: 7, y: 5, enemyId: 'goblin-chieftain' }
 ]
-export const regionEncounters = { Forest: forestEncounters, Cave: caveEncounters }
+export const ironpeakEncounters = [
+  { x: 3, y: 1, enemyId: 'frost-wolf' },
+  { x: 7, y: 2, enemyId: 'iron-sentinel' },
+  { x: 7, y: 5, enemyId: 'crag-troll' }
+]
+export const regionEncounters = { Forest: forestEncounters, Cave: caveEncounters, Ironpeak: ironpeakEncounters }
 export function enemyAt(location, x, y) {
   if (!Object.hasOwn(regionEncounters, location)) return undefined
   const site = regionEncounters[location].find(site => site.x === x && site.y === y)

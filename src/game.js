@@ -1,7 +1,7 @@
-import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance, atIronpeakEntrance, ironpeakEntrance } from './villageMap.js'
 import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
-import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, caveQuestId } from './quests.js'
+import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet } from './quests.js'
 
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
@@ -76,7 +76,9 @@ export default {
         if (!statistics) return null
         game.statistics = statistics
       }
-      if ((game.location === 'Cave' || Object.hasOwn(game.quests, caveQuestId)) && !caveUnlocked(game)) return null
+      if (Object.keys(game.quests).some(id => !questRequirementsMet(game, id))) return null
+      if (game.location === 'Cave' && !caveUnlocked(game)) return null
+      if (game.location === 'Ironpeak' && !ironpeakUnlocked(game)) return null
       if (game.enemyId === 'goblin-chieftain' && bossDefeated(game)) return null
       // Defeated saves from earlier releases recover without changing earned rewards.
       if (!game.hp) this.rest(game)
@@ -103,7 +105,7 @@ export default {
   },
   encounterAt(s) {
     if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
-    if (s.location === 'Cave' && !caveUnlocked(s)) return undefined
+    if ((s.location === 'Cave' && !caveUnlocked(s)) || (s.location === 'Ironpeak' && !ironpeakUnlocked(s))) return undefined
     const { x, y } = regionDisplayPosition(s.location, s.position)
     const enemy = enemyAt(s.location, x, y)
     return enemy?.id === 'goblin-chieftain' && bossDefeated(s) ? undefined : enemy
@@ -127,14 +129,29 @@ export default {
     s.location = 'Cave'
     s.position = { x: 0, y: 0 }
   },
+  canEnterIronpeak(s) {
+    return s.hp > 0 && !s.enemy && atIronpeakEntrance(s) && ironpeakUnlocked(s)
+  },
+  enterIronpeak(s) {
+    if (!this.canEnterIronpeak(s)) return
+    s.location = 'Ironpeak'
+    s.position = { x: 0, y: 0 }
+  },
   canLeave(s) {
-    return (s.location === 'Forest' || s.location === 'Cave') && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
+    return ['Forest', 'Cave', 'Ironpeak'].includes(s.location) && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
   },
   leave(s) {
     if (!this.canLeave(s)) return
-    const leavingCave = s.location === 'Cave'
-    s.location = leavingCave ? 'Forest' : 'Village'
-    s.position = leavingCave ? { ...caveEntrance } : { x: 0, y: 0 }
+    if (s.location === 'Ironpeak') {
+      s.location = 'Cave'
+      s.position = { ...ironpeakEntrance }
+    } else if (s.location === 'Cave') {
+      s.location = 'Forest'
+      s.position = { ...caveEntrance }
+    } else {
+      s.location = 'Village'
+      s.position = { x: 0, y: 0 }
+    }
   },
   attack(s) {
     const enemy = combatEnemy(s)

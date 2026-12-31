@@ -4,6 +4,12 @@ import { villageNpcs, canTalkToNpc, villageDialogue } from './villageMap.js'
 export const caveQuestId = 'cave-champion'
 export const caveUnlockHint = 'Reach level 3 and claim Forest supplies, then accept The cave champion from Elder Mira.'
 
+export const ironpeakUnlockHint = 'Reach level 8 and claim The cave champion from Elder Mira to unlock Ironpeak Pass.'
+export const caveReady = game => game.level >= 3 && game.quests['forest-supplies']?.claimed === true
+export const caveUnlocked = game => caveReady(game) && !!game.quests[caveQuestId]
+export const bossDefeated = game => game.quests[caveQuestId]?.progress[0] === 1
+export const ironpeakUnlocked = game => game.level >= 8 && caveReady(game) && game.quests[caveQuestId]?.claimed === true
+
 export const questDefinitions = {
   'forest-supplies': {
     title: 'Forest supplies', giver: 'elder', rewardGold: 6,
@@ -33,28 +39,47 @@ export const questDefinitions = {
     ]
   },
   [caveQuestId]: {
-    title: 'The cave champion', giver: 'elder', rewardGold: 15,
+    title: 'The cave champion', giver: 'elder', rewardGold: 15, requires: caveReady, unlockHint: caveUnlockHint,
     description: 'Enter Goblin Cave and defeat its chieftain. ' + caveUnlockHint,
     offer: 'You have proved yourself. Head to the cave at the far end of the forest and defeat the chieftain.',
     objectives: [
       { type: 'kill', target: 'goblin-chieftain', quantity: 1, label: 'Defeat the goblin chieftain' }
     ]
+  },
+  'highland-patrol': {
+    title: 'Highland patrol', giver: 'elder', rewardGold: 45, requires: ironpeakUnlocked, unlockHint: ironpeakUnlockHint,
+    description: 'Clear the mountain route by defeating two frost wolves and a crag troll.',
+    offer: 'Ironpeak Pass is open, but frost wolves and a troll still threaten travellers. Make the mountain safe.',
+    objectives: [
+      { type: 'kill', target: 'frost-wolf', quantity: 2, label: 'Defeat frost wolves' },
+      { type: 'kill', target: 'crag-troll', quantity: 1, label: 'Defeat a crag troll' }
+    ]
+  },
+  'ironpeak-ore': {
+    title: 'Forged in the peaks', giver: 'merchant', rewardGold: 35, requires: ironpeakUnlocked, unlockHint: ironpeakUnlockHint,
+    description: 'Collect two pieces of Ironpeak ore from sentinels and deliver them to Merchant Bram.',
+    offer: 'The iron sentinels hold rare mountain ore. Bring me two pieces and I will pay you well.',
+    objectives: [
+      { type: 'collect', target: 'ironpeak-ore', quantity: 2, label: 'Collect Ironpeak ore from sentinels' },
+      { type: 'deliver', target: 'ironpeak-ore', quantity: 2, npc: 'merchant', label: 'Deliver Ironpeak ore to Merchant Bram' }
+    ]
   }
 }
-
-export const caveReady = game => game.level >= 3 && game.quests['forest-supplies']?.claimed === true
-export const caveUnlocked = game => caveReady(game) && !!game.quests[caveQuestId]
-export const bossDefeated = game => game.quests[caveQuestId]?.progress[0] === 1
 
 const definition = id => typeof id === 'string' && Object.hasOwn(questDefinitions, id) ? questDefinitions[id] : null
 const nearNpc = (game, id) => canTalkToNpc(game, villageNpcs.find(npc => npc.id === id))
 const isComplete = (quest, state) => quest.objectives.every((objective, index) => state.progress[index] === objective.quantity)
 
+export function questRequirementsMet(game, id) {
+  const quest = definition(id)
+  return !!quest && (!quest.requires || quest.requires(game))
+}
+
 export function questStatus(game, id) {
   const quest = definition(id)
   if (!quest) return null
   const state = game.quests[id]
-  if (!state) return id === caveQuestId && !caveReady(game) ? 'Locked' : 'Available'
+  if (!state) return questRequirementsMet(game, id) ? 'Available' : 'Locked'
   if (state.claimed) return 'Claimed'
   return isComplete(quest, state) ? 'Complete' : 'In progress'
 }
@@ -137,7 +162,7 @@ export function npcConversation(game, npcId) {
     let message
     if (isGiver) {
       if (status === 'Locked') {
-        message = caveUnlockHint
+        message = quest.unlockHint
       } else if (status === 'Available') {
         message = quest.offer + ' Reward: ' + quest.rewardGold + ' gold.'
         if (canAcceptQuest(game, id)) choices.push({ action: 'accept', label: 'Accept quest' })

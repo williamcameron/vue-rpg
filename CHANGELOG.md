@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Add Ironpeak Pass for levels 8–10: a snowy 9-by-6 map accessible from Goblin Cave after claiming The cave champion, three repeatable enemies with original pixel sprites, three equipment upgrades and mountain ore, two gated quests, sellable surplus loot, and compatible save/gate travel. Verify a level-eight-to-ten playthrough ([#113](https://github.com/williamcameron/vue-rpg/issues/113)).
+
 - Add Goblin Cave, a progression-gated region with cave bats, goblin guards and a one-time, enraging chieftain boss; a new quest and medal reward persist across reloads ([#106](https://github.com/williamcameron/vue-rpg/issues/106), [#107](https://github.com/williamcameron/vue-rpg/issues/107)).
 - Replace world and encounter emoji placeholders with original pixel sprites, add opt-in combat sound effects and reduced-motion-aware animations, improve keyboard focus flow and touch controls, and display persistent statistics and derived achievements ([#108](https://github.com/williamcameron/vue-rpg/issues/108)–[#111](https://github.com/williamcameron/vue-rpg/issues/111)).
 - Prepare v0.6 first playable adventure: verify a fresh character can complete all quests, afford combat equipment, defeat the boss, reload safely and reach level five ([#112](https://github.com/williamcameron/vue-rpg/issues/112)).

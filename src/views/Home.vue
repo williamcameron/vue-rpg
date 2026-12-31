@@ -38,7 +38,7 @@
       <section class="world" aria-labelledby="location-heading">
         <div ref="movement" class="movement-area" tabindex="0"
              :aria-label="regionNames[game.location] + ' movement'" role="region" aria-describedby="movement-help" @keydown="handleMovementKey">
-          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :boss-defeated="bossDefeated" />
+          <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" />
           <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
           <div class="movement-controls" role="group" aria-label="Move around region">
             <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
@@ -111,6 +111,7 @@
             </template>
             <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
             <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canEnterCave" @click="act('enterCave')">Enter Goblin Cave</button>
+            <button v-if="game.location === 'Cave'" class="secondary" :disabled="!canEnterIronpeak" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
             <button v-if="game.location !== 'Village'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
@@ -211,9 +212,9 @@ import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
-import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, movementDirection } from '../villageMap.js'
+import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, movementDirection } from '../villageMap.js'
 import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
-import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId } from '../quests.js'
+import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId, ironpeakUnlocked, ironpeakUnlockHint } from '../quests.js'
 
 export default {
   name: 'home',
@@ -233,6 +234,8 @@ export default {
     availableEnemy() { return rules.encounterAt(this.game) },
     caveUnlocked() { return caveUnlocked(this.game) },
     canEnterCave() { return rules.canEnterCave(this.game) },
+    ironpeakUnlocked() { return ironpeakUnlocked(this.game) },
+    canEnterIronpeak() { return rules.canEnterIronpeak(this.game) },
     bossDefeated() { return bossDefeated(this.game) },
     bossEnraged() { return enraged(this.activeEnemy, this.game.enemy) },
     achievements() { return achievements(this.game) },
@@ -241,6 +244,7 @@ export default {
       if (this.activeEnemy) return this.activeEnemy.name + ' approaches! Health: ' + this.game.enemy + '/' + this.activeEnemy.maxHp
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
       if (atCaveEntrance(this.game)) return this.caveUnlocked ? 'The cave is open. Enter when you are ready.' : caveUnlockHint
+      if (atIronpeakEntrance(this.game)) return this.ironpeakUnlocked ? 'Ironpeak Pass is open. Prepare for powerful mountain creatures.' : ironpeakUnlockHint
       if (this.game.location === 'Cave' && this.bossDefeated && !this.availableEnemy) return questStatus(this.game, caveQuestId) === 'Claimed' ? 'The chieftain is defeated. The remaining cave creatures can still be encountered.' : 'The chieftain is defeated! Return to Elder Mira to claim your reward.'
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
@@ -310,7 +314,7 @@ export default {
       if (message && action === 'explore' && this.game.enemy) {
         this.combatAnimationKey = 0
         this.$nextTick(() => this.$refs.attackButton?.focus({ preventScroll: true }))
-      } else if (message && ((inCombat && !this.game.enemy) || ['enterCave', 'leave', 'rest'].includes(action))) {
+      } else if (message && ((inCombat && !this.game.enemy) || ['enterCave', 'enterIronpeak', 'leave', 'rest'].includes(action))) {
         this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
       }
       if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
