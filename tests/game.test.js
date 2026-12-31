@@ -10,8 +10,10 @@ test('combat rewards once, recovery and defeat', () => {
   rules.attack(s); rules.attack(s); rules.attack(s); rules.attack(s)
   assert.equal(s.hp, 16); assert.equal(s.gold, 3); assert.equal(s.xp, 5)
   s.hp = 1; rules.explore(s); rules.attack(s)
-  assert.equal(s.hp, 0); rules.attack(s); assert.equal(s.enemy, 6)
-  rules.rest(s); assert.equal(s.hp, 20); assert.equal(s.enemy, 0)
+  assert.equal(s.hp, 20); assert.equal(s.location, 'Village')
+  assert.deepEqual(s.position, { x: 0, y: 0 })
+  assert.equal(s.enemy, 0); assert.equal(s.enemyId, null)
+  rules.attack(s); assert.equal(s.gold, 3); assert.equal(s.xp, 5)
 })
 test('save round trip and invalid save fallback', () => {
   const s = rules.fresh(); rules.explore(s)
@@ -36,7 +38,7 @@ test('adventure log describes real combat outcomes and ignores blocked actions',
   assert.equal(act('rest'), 'Rested in Oakwood Village. Health restored.')
   s.hp = 1
   act('explore')
-  assert.equal(act('attack'), 'You were defeated. Return to Oakwood Village to recover.')
+  assert.equal(act('attack'), 'You were defeated and recovered in Oakwood Village. Health restored; no encounter rewards.')
   assert.equal(act('attack'), null)
 })
 
@@ -207,7 +209,12 @@ test('defending spends a turn, rounds damage up and can end in defeat', () => {
   assert.equal(s.hp, 1)
   assert.equal(s.enemy, 9)
   rules.defend(s)
-  assert.equal(s.hp, 0)
+  assert.equal(s.hp, 20)
+  assert.equal(s.location, 'Village')
+  assert.equal(s.enemy, 0)
+  assert.equal(s.enemyId, null)
+  assert.equal(s.gold, 0)
+  assert.equal(s.xp, 0)
   for (const action of ['attack', 'defend', 'potion', 'flee']) {
     const before = structuredClone(s)
     rules[action](s)
@@ -233,4 +240,16 @@ test('a potion restores eight health before the enemy counterattacks', () => {
   assert.equal(s.hp, 10)
   assert.equal(s.enemy, 9)
   assert.equal(s.inventory['healing-potion'], 0)
+})
+
+test('previously defeated version 1 and 2 saves recover with earned progress intact', () => {
+  const s = { ...rules.fresh(), hp: 0, gold: 12, xp: 20, location: 'Forest',
+    position: { x: 5, y: 2 }, enemy: 6, enemyId: 'wild-wolf' }
+  s.inventory['healing-potion'] = 0
+  for (const version of [1, 2]) {
+    const decoded = rules.decode(JSON.stringify({ ...s, version })).game
+    assert.deepEqual(decoded, {
+      ...s, version: 2, hp: 20, location: 'Village', enemy: 0, enemyId: null, position: { x: 0, y: 0 }
+    })
+  }
 })

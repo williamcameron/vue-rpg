@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31
+
+- Automatically recover defeated players at the village gate with full health and no encounter rewards; verify completed victories cannot pay out again after reload (roadmap [#95](https://github.com/williamcameron/vue-rpg/issues/95)).
+
 ## 2026-12-30
 
 - Add Defend, Use healing potion and Flee to forest encounters, with adventure log feedback (roadmap [#94](https://github.com/williamcameron/vue-rpg/issues/94)).

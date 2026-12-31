@@ -4,13 +4,14 @@ export function describeAction(action, before, after) {
   if (action === 'explore' && after.enemy > before.enemy) {
     return 'A ' + enemyById(after.enemyId).name.toLowerCase() + ' appeared in Whispering Forest.'
   }
+  if (['attack', 'defend', 'potion'].includes(action) && before.enemy && before.location === 'Forest' && after.location === 'Village') {
+    return 'You were defeated and recovered in Oakwood Village. Health restored; no encounter rewards.'
+  }
   if (action === 'attack' && after.enemy < before.enemy) {
     if (!after.enemy) return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP.`
-    if (!after.hp) return 'You were defeated. Return to Oakwood Village to recover.'
     return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.`
   }
   if (action === 'defend' && after.hp < before.hp) {
-    if (!after.hp) return 'You were defeated. Return to Oakwood Village to recover.'
     return `You defended and took ${before.hp - after.hp} damage.`
   }
   if (action === 'potion' && after.inventory['healing-potion'] < before.inventory['healing-potion']) {
