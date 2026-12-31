@@ -84,8 +84,9 @@ export default {
     if (s.enemy) s.hp = Math.max(0, s.hp - enemy.damage)
     else {
       s.enemyId = null
-      s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + 3)
-      s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + 5)
+      s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
+      s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + enemy.rewards.xp)
+      s.inventory['healing-potion'] = Math.min(Number.MAX_SAFE_INTEGER, s.inventory['healing-potion'] + enemy.rewards.potions)
     }
     if (!s.hp) this.rest(s)
   },

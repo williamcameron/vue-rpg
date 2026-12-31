@@ -24,7 +24,7 @@ test('save round trip and invalid save fallback', () => {
 test('adventure log describes real combat outcomes and ignores blocked actions', () => {
   const s = rules.fresh()
   const act = action => {
-    const before = { ...s }
+    const before = { ...s, inventory: { ...s.inventory } }
     rules[action](s)
     return describeAction(action, before, s)
   }
@@ -174,8 +174,9 @@ test('five forest encounter sites are unique and walkable, and only start a batt
     assert.deepEqual(rules.decode(active).game, game)
     while (game.enemy && game.hp) rules.attack(game)
     assert.equal(game.enemyId, null)
-    assert.equal(game.gold, 3)
-    assert.equal(game.xp, 5)
+    assert.equal(game.gold, enemy.rewards.gold)
+    assert.equal(game.xp, enemy.rewards.xp)
+    assert.equal(game.inventory['healing-potion'], 1 + enemy.rewards.potions)
   }
   const game = {...rules.fresh(), location: 'Forest', position: {x: 1, y: 0}}
   assert.equal(rules.canExplore(game), false)
@@ -252,4 +253,40 @@ test('previously defeated version 1 and 2 saves recover with earned progress int
       ...s, version: 2, hp: 20, location: 'Village', enemy: 0, enemyId: null, position: { x: 0, y: 0 }
     })
   }
+})
+
+test('enemy rewards match the initial balance and only award on victory', () => {
+  assert.deepEqual(enemyTypes.map(({ id, rewards }) => [id, rewards]), [
+    ['goblin', { gold: 3, xp: 5, potions: 0 }],
+    ['moss-slime', { gold: 2, xp: 3, potions: 0 }],
+    ['wild-wolf', { gold: 5, xp: 8, potions: 0 }],
+    ['thorn-wisp', { gold: 4, xp: 6, potions: 1 }],
+    ['stone-beetle', { gold: 6, xp: 10, potions: 1 }]
+  ])
+  const s = { ...rules.fresh(), location: 'Forest', position: { x: 5, y: 4 } }
+  rules.explore(s)
+  rules.attack(s)
+  assert.deepEqual([s.gold, s.xp, s.inventory['healing-potion']], [0, 0, 1])
+  rules.flee(s)
+  assert.deepEqual([s.gold, s.xp, s.inventory['healing-potion']], [0, 0, 1])
+  rules.explore(s)
+  rules.attack(s)
+  const before = structuredClone(s)
+  rules.attack(s)
+  assert.equal(describeAction('attack', before, s), 'Thorn wisp defeated! +4 gold, +6 XP, +1 healing potion.')
+  assert.deepEqual([s.gold, s.xp, s.inventory['healing-potion']], [4, 6, 2])
+  rules.attack(s)
+  assert.deepEqual([s.gold, s.xp, s.inventory['healing-potion']], [4, 6, 2])
+})
+
+test('loot stacks respect the safe integer inventory limit and log actual gains', () => {
+  const s = { ...rules.fresh(), location: 'Forest', position: { x: 5, y: 4 } }
+  s.inventory['healing-potion'] = Number.MAX_SAFE_INTEGER
+  rules.explore(s)
+  rules.attack(s)
+  const before = structuredClone(s)
+  rules.attack(s)
+  assert.equal(s.inventory['healing-potion'], Number.MAX_SAFE_INTEGER)
+  assert.equal(describeAction('attack', before, s), 'Thorn wisp defeated! +4 gold, +6 XP.')
+  assert.deepEqual(rules.load(JSON.stringify(s)), s)
 })
