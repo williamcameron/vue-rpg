@@ -8,7 +8,11 @@ export function describeAction(action, before, after) {
     return 'You were defeated and recovered in Oakwood Village. Health restored; no encounter rewards.'
   }
   if (action === 'attack' && after.enemy < before.enemy) {
-    if (!after.enemy) return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP.`
+    if (!after.enemy) {
+      const potions = after.inventory['healing-potion'] - before.inventory['healing-potion']
+      const loot = potions > 0 ? `, +${potions} healing potion${potions === 1 ? '' : 's'}` : ''
+      return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP${loot}.`
+    }
     return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.`
   }
   if (action === 'defend' && after.hp < before.hp) {

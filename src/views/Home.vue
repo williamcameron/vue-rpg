@@ -52,6 +52,9 @@
             <span aria-hidden="true">{{ activeEnemy.icon }}</span>
             <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
           </div>
+          <p v-if="activeEnemy && game.hp" class="muted">
+            Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-if="activeEnemy.rewards.potions"> · {{ activeEnemy.rewards.potions }} healing potion</span>
+          </p>
           <section v-if="game.location === 'Village'" class="villagers" aria-labelledby="villagers-heading">
             <h3 id="villagers-heading">Meet the villagers</h3>
             <p class="muted">Walk to a tile next to a marked villager to talk.</p>
@@ -89,13 +92,13 @@
           </div>
         </section>
         <section class="kit" aria-labelledby="kit-heading">
-          <h2 id="kit-heading">Starter inventory</h2>
+          <h2 id="kit-heading">Inventory</h2>
           <ul class="items">
             <li v-for="(quantity, item) in game.inventory" :key="item">
               <span>{{ item.replaceAll('-', ' ') }}</span><strong>×{{ quantity }}</strong>
             </li>
           </ul>
-          <p class="muted">Healing potions can be used during combat when injured.</p>
+          <p class="muted">Healing potions can be earned in battle and used during combat when injured.</p>
         </section>
       </aside>
     </div>

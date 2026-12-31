@@ -14,7 +14,7 @@
         <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return without restoring health. You cannot travel through the gate during combat.</li>
         <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to 20.</li>
       </ol>
-      <p>Each victory earns 3 gold and 5 XP once. If defeated, you automatically return to Oakwood Village with 20 health, keeping previously earned gold, XP and inventory but earning no encounter rewards. Visit a marked encounter tile to begin another battle.</p>
+      <p>Each victory earns the enemy’s displayed gold and XP rewards once. Thorn wisps and stone beetles also drop one healing potion. If defeated, you automatically return to Oakwood Village with 20 health, keeping previously earned gold, XP and inventory but earning no encounter rewards. Visit a marked encounter tile to begin another battle.</p>
     </section>
     <section>
       <h2>Your character</h2>

@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Award enemy-specific gold, XP and healing potion loot, show rewards during combat and report actual gains in the adventure log (roadmap [#96](https://github.com/williamcameron/vue-rpg/issues/96)).
+
 - Automatically recover defeated players at the village gate with full health and no encounter rewards; verify completed victories cannot pay out again after reload (roadmap [#95](https://github.com/williamcameron/vue-rpg/issues/95)).
 
 ## 2026-12-30
