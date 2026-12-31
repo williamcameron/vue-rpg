@@ -1,11 +1,15 @@
 import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.js'
 import { enemyById, forestEnemyAt } from './enemies.js'
-import { itemDefinitions, addItem, removeItem } from './items.js'
+import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 export const levelCap = 10
 export const maxHp = level => 20 + 2 * (level - 1)
-export const attackDamage = level => 3 + (level - 1)
+const starterEquipment = () => ({ weapon: 'wooden-sword', armour: null, shield: null, accessory: null })
+const equipmentBonus = (equipment, stat) => equipmentSlots.reduce((total, slot) => total + (itemDefinitions[equipment[slot]]?.[stat] ?? 0), 0)
+export const attackDamage = (level, equipment = starterEquipment()) => 2 + (level - 1) + equipmentBonus(equipment, 'attack')
+export const defence = equipment => equipmentBonus(equipment, 'defence')
+const retaliation = (s, enemy) => Math.max(1, enemy.damage - defence(s.equipment))
 export const xpThreshold = level => 10 * level * (level - 1)
 
 function advanceLevel(s) {
@@ -21,7 +25,8 @@ export default {
     return {
       version: 2, level: 1, hp: maxHp(1), gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
-      inventory: { 'wooden-sword': 1, 'healing-potion': 1 }
+      inventory: { 'wooden-sword': 1, 'healing-potion': 1 },
+      equipment: starterEquipment()
     }
   },
   decode(raw) {
@@ -48,6 +53,13 @@ export default {
         if (nonNegativeInteger(s.inventory?.[item])) game.inventory[item] = s.inventory[item]
         else if (s.version === 2 && Object.hasOwn(s.inventory, item)) return null
       }
+      // Equipment references owned inventory, never a second copy of an item.
+      if (Object.hasOwn(s, 'equipment')) {
+        if (!s.equipment || typeof s.equipment !== 'object' || Array.isArray(s.equipment) ||
+          Object.keys(s.equipment).length !== equipmentSlots.length ||
+          !equipmentSlots.every(slot => Object.hasOwn(s.equipment, slot) && validEquipmentChoice(game.inventory, slot, s.equipment[slot]))) return null
+        for (const slot of equipmentSlots) game.equipment[slot] = s.equipment[slot]
+      } else if (!game.inventory['wooden-sword']) game.equipment.weapon = null
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
       // Defeated saves from earlier releases recover without changing earned rewards.
@@ -56,6 +68,11 @@ export default {
     } catch (_) { return null }
   },
   load(raw) { return this.decode(raw)?.game ?? this.fresh() },
+  equip(s, slot, id) {
+    if (!s.hp || s.enemy || !validEquipmentChoice(s.inventory, slot, id) || s.equipment[slot] === id) return false
+    s.equipment[slot] = id
+    return true
+  },
   move(s, direction) {
     if (!s.hp || s.enemy) return false
     const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
@@ -95,8 +112,8 @@ export default {
   attack(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
-    s.enemy = Math.max(0, s.enemy - attackDamage(s.level))
-    if (s.enemy) s.hp = Math.max(0, s.hp - enemy.damage)
+    s.enemy = Math.max(0, s.enemy - attackDamage(s.level, s.equipment))
+    if (s.enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
     else {
       s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
@@ -109,7 +126,7 @@ export default {
   defend(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
-    s.hp = Math.max(0, s.hp - Math.ceil(enemy.damage / 2))
+    s.hp = Math.max(0, s.hp - Math.ceil(retaliation(s, enemy) / 2))
     if (!s.hp) this.rest(s)
   },
   canUsePotion(s) {
@@ -117,7 +134,7 @@ export default {
   },
   potion(s) {
     if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
-    s.hp = Math.max(0, Math.min(maxHp(s.level), s.hp + 8) - enemyById(s.enemyId).damage)
+    s.hp = Math.max(0, Math.min(maxHp(s.level), s.hp + 8) - retaliation(s, enemyById(s.enemyId)))
     if (!s.hp) this.rest(s)
   },
   flee(s) {
