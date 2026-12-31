@@ -32,6 +32,12 @@ After reaching level 10, claiming Highland patrol and Forged in the peaks, and a
 ## Intended experience
 Explore tile-based regions, interact with NPCs, fight turn-based encounters, collect equipment and consumables, level up, complete quests and unlock new regions and bosses. Make progress visible through clear stats, feedback and accessible responsive controls. The v1.0 release candidate meets the roadmap totals: five regions, ten levels, fifteen quests, twenty enemies and thirty items. The release integration tests verify data references and playable progression; live deployment and manual browser checks remain release gates.
 
+## Map-first experience and optional crafting
+
+The adventure now presents a compact HUD and contextual world actions, with optional character, quest, log, and settings panels. Journey guidance derives the next quest objective and cross-region gate from the campaign data and stores a tracked quest preference separately. The guide can be hidden without changing the campaign.
+
+Bram offers three fixed accessory sidegrades: Thorn band (+2 attack; 8 gold, 2 moss gel, 1 wolf pelt), Shell ward (+2 defence; 8 gold, 2 beetle shells), and Trail charm (+1 attack, +1 defence; 6 gold, 1 wolf pelt, 1 moss gel). These are optional, reusable existing equipment slots and original forest loot, with validated all-or-nothing crafting and a warning for materials needed on active delivery quests. Existing saves and the original v1.0 progression remain compatible.
+
 ## Persistence and scope
 Local-only play, no account, backend, paid services or multiplayer. Version 2 saves use the original `vue-rpg-save` localStorage key. Meaningful actions write one snapshot and retain the previous valid snapshot under `vue-rpg-save-backup`. An invalid primary is recovered from a valid backup where available; before replacement, its exact contents are preserved under `vue-rpg-save-recovery`. A conflicting recovery copy or external save change blocks automatic overwrite. Storage errors must remain visible and reset requires confirmation. Players can download their active adventure as a portable JSON backup and restore validated version 1 or 2 saves after confirmation; an unsuccessful import leaves the active adventure intact. Files larger than 1 MiB are rejected. Use existing framework capabilities and small focused tests; use Vue 3 and Vite for the application. No unnecessary dependencies.
 

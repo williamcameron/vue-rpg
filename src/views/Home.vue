@@ -2,8 +2,7 @@
   <div class="adventure">
     <header class="page-heading">
       <div>
-        <h1>Your adventure</h1>
-        <p>Explore five regions, complete quests and defeat the Dark Citadel regent.</p>
+        <h1>{{ regionNames[game.location] }}</h1>
       </div>
       <p class="save-status" role="status">{{ saveStatus }}</p>
     </header>
@@ -50,7 +49,8 @@
         <section class="world" aria-labelledby="location-heading">
           <div ref="movement" class="movement-area" tabindex="0"
                :aria-label="regionNames[game.location] + ' movement'" role="region" aria-describedby="movement-help" @keydown="handleMovementKey">
-            <VillageMap :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
+            <p v-if="guidance" class="map-objective">★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span></p>
+            <VillageMap :objective="guidance?.marker" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
             <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
             <div class="movement-controls" role="group" aria-label="Move around region">
               <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
@@ -74,19 +74,24 @@
             <p v-if="activeEnemy && game.hp" class="muted">
               Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
             </p>
-            <section v-if="game.location === 'Village'" class="villagers" aria-labelledby="villagers-heading">
-              <h3 id="villagers-heading">Meet the villagers</h3>
-              <p class="muted">Walk to a tile next to a marked villager to talk.</p>
-              <ul class="villager-list">
-                <li v-for="npc in villagers" :key="npc.id">
-                  <div><strong>{{ npc.name }}</strong><span class="muted">Tile ({{ npc.x }}, {{ npc.y }}) · {{ !game.hp ? 'Recover first' : canTalk(npc) ? 'Nearby' : 'Move closer' }}</span></div>
-                  <button class="secondary" :disabled="!canTalk(npc)" :aria-label="'Talk to ' + npc.name" @click="talk(npc)">Talk</button>
-                </li>
-                <li>
-                  <div><strong>Village inn</strong><span class="muted">Tile ({{ villageInn.x }}, {{ villageInn.y }}) · {{ !atInn ? 'Move closer' : game.hp === maximumHealth ? 'Health full' : game.gold < innHealingCost ? 'Not enough gold' : 'Restore health here' }}</span></div>
-                  <button class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
-                </li>
-              </ul>
+            <div class="actions">
+              <button v-if="canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
+              <button ref="attackButton" v-if="activeEnemy && game.hp" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
+              <template v-if="activeEnemy && game.hp">
+                <button class="secondary" @click="act('defend')">Defend</button>
+                <button class="secondary" @click="act('flee')">Flee</button>
+              </template>
+              <button class="secondary" v-if="canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
+              <button v-if="canEnterCave" class="secondary" @click="act('enterCave')">Enter Goblin Cave</button>
+              <button v-if="canEnterIronpeak" class="secondary" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
+              <button v-if="canEnterCitadel" class="secondary" @click="act('enterCitadel')">Enter Dark Citadel</button>
+              <button v-if="canLeave" class="secondary" @click="act('leave')">Return through gate</button>
+              <button v-if="game.location !== 'Village' || game.hp < maximumHealth || game.position.x !== 0 || game.position.y !== 0" class="secondary" @click="act('rest')">Return &amp; rest</button>
+              <button v-for="npc in nearbyVillagers" :key="npc.id" class="secondary" @click="talk(npc)">Talk to {{ npc.name }}</button>
+              <button v-if="atInn" class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
+            </div>
+            <section v-if="conversation" class="villagers" aria-labelledby="villagers-heading">
+              <h3 id="villagers-heading" ref="conversationHeading" tabindex="-1">Conversation</h3>
               <section v-if="conversation" class="dialogue" aria-label="Conversation">
                 <p role="status">{{ conversation.greeting }}</p>
                 <article v-for="topic in conversation.quests" :key="topic.id" class="dialogue-topic" tabindex="-1" :aria-label="topic.title">
@@ -112,27 +117,29 @@
                   </div>
                 </li>
               </ul>
+              <details class="quest-group">
+                <summary>Bram's workshop</summary>
+                <ul class="shop-list">
+                  <li v-for="(recipe, id) in recipes" :key="id">
+                    <div><strong><span class="recipe-icon"><PixelSprite :name="id" /></span> {{ itemDefinitions[id].name }}</strong>
+                      <small>{{ itemDefinitions[id].description }} · {{ gearComparison(id) }}</small>
+                      <small v-for="(required, material) in recipe.materials" :key="material">{{ itemDefinitions[material].name }}: {{ game.inventory[material] ?? 0 }}/{{ required }}</small>
+                      <small v-if="craftWarnings(id).length" class="boss-warning">Needed for quest delivery: {{ craftWarnings(id).join(', ') }}</small>
+                      <small v-if="craftIssue(id)">{{ craftIssue(id) }}</small>
+                    </div>
+                    <button class="secondary" :disabled="!!craftIssue(id)" @click="craftItem(id, $event)">Craft · {{ recipe.gold }}g</button>
+                  </li>
+                </ul>
+              </details>
               <p class="trade-status" role="status">{{ tradeMessage }}</p>
             </section>
-            <div class="actions">
-              <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
-              <button ref="attackButton" v-if="game.location !== 'Village'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
-              <template v-if="activeEnemy && game.hp">
-                <button class="secondary" @click="act('defend')">Defend</button>
-                <button class="secondary" @click="act('flee')">Flee</button>
-              </template>
-              <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
-              <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canEnterCave" @click="act('enterCave')">Enter Goblin Cave</button>
-              <button v-if="game.location === 'Cave'" class="secondary" :disabled="!canEnterIronpeak" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
-              <button v-if="game.location === 'Ironpeak'" class="secondary" :disabled="!canEnterCitadel" @click="act('enterCitadel')">Enter Dark Citadel</button>
-              <button v-if="game.location !== 'Village'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
-              <button class="secondary" @click="act('rest')">Return &amp; rest</button>
-            </div>
+
           </div>
         </section>
 
-        <section class="log-panel" aria-labelledby="log-heading">
-          <h2 id="log-heading">Adventure log</h2>
+        <p class="recent-event" role="status">{{ events[0]?.message || 'Your adventure begins.' }}</p>
+        <details class="log-panel panel" aria-labelledby="log-heading">
+          <summary id="log-heading">Adventure log</summary>
           <p class="muted">Recent actions · not saved</p>
           <div role="log" aria-label="Adventure events">
             <p v-if="!events.length" class="empty-log">Your journey and conversations will appear here.</p>
@@ -140,11 +147,37 @@
               <li v-for="event in events" :key="event.id">{{ event.message }}</li>
             </ul>
           </div>
-        </section>
+        </details>
       </div>
 
       <aside class="side-panel">
-        <section class="kit" aria-labelledby="equipment-heading">
+        <section class="kit guide" aria-label="Journey guide">
+          <div class="world-heading"><h2>Journey guide</h2><button class="secondary" @click="toggleGuide">{{ preferences.hideGuide ? 'Show' : 'Hide' }}</button></div>
+          <template v-if="!preferences.hideGuide">
+            <label class="tracking">Track quest
+              <select :value="trackedQuest" @change="trackQuest($event.target.value)">
+                <option value="">Suggested next step</option>
+                <option v-for="[id, quest] in questGroups.active" :key="id" :value="id">{{ quest.title }}</option>
+              </select>
+            </label>
+            <div v-if="guidance" class="next-step" role="status">
+              <strong>{{ guidance.title }}</strong>
+              <p>{{ guidance.text }} {{ guidance.progress }}</p>
+              <small v-if="guidance.target">{{ guidance.target }}</small>
+              <p v-if="guidance.travel">{{ guidance.travel }}</p>
+              <small v-if="guidance.marker">Map marker: ({{ guidance.marker.x }}, {{ guidance.marker.y }})</small>
+            </div>
+            <p v-else>Explore freely or track an unfinished quest.</p>
+            <details class="quest-group"><summary>World regions</summary>
+              <ul class="region-list"><li v-for="region in world" :key="region.id">
+                <strong>{{ region.name }}</strong> · {{ region.id === game.location ? 'Here' : region.unlocked ? 'Unlocked' : 'Locked' }}
+                <small v-if="!region.unlocked">{{ region.hint }}</small>
+              </li></ul>
+            </details>
+          </template>
+        </section>
+        <details class="kit panel" aria-labelledby="equipment-heading-summary">
+          <summary id="equipment-heading-summary">Equipment</summary>
           <h2 id="equipment-heading">Equipment</h2>
           <p class="muted">Change equipment outside combat. Equipped items remain in your inventory.</p>
           <div class="equipment-slots">
@@ -156,8 +189,9 @@
               </select>
             </label>
           </div>
-        </section>
-        <section class="kit" aria-labelledby="quests-heading">
+        </details>
+        <details class="kit panel" aria-labelledby="quests-heading-summary">
+          <summary id="quests-heading-summary">Quest journal</summary>
           <h2 id="quests-heading" ref="questHeading" tabindex="-1">Quests</h2>
           <p v-if="!questGroups.active.length" class="muted">No active or available quests. Check the groups below for your progress.</p>
           <article v-for="[id, quest] in questGroups.active" :key="id" class="quest" tabindex="-1" :aria-labelledby="'quest-title-' + id">
@@ -186,8 +220,9 @@
               <li v-for="[id, quest] in questGroups.claimed" :key="id">{{ quest.title }} · {{ quest.rewardGold }} gold</li>
             </ul>
           </details>
-        </section>
-        <section class="kit" aria-labelledby="kit-heading">
+        </details>
+        <details class="kit panel" aria-labelledby="kit-heading-summary">
+          <summary id="kit-heading-summary">Inventory</summary>
           <h2 id="kit-heading">Inventory</h2>
           <ul class="items">
             <li v-for="(quantity, item) in game.inventory" :key="item">
@@ -195,8 +230,9 @@
             </li>
           </ul>
           <p class="muted">Use healing potions when injured, in or out of combat. During combat the enemy strikes back.</p>
-        </section>
-        <section class="kit" aria-labelledby="progress-heading">
+        </details>
+        <details class="kit panel" aria-labelledby="progress-heading-summary">
+          <summary id="progress-heading-summary">Achievements</summary>
           <h2 id="progress-heading">Achievements</h2>
           <p class="muted">Battles won: {{ game.statistics.victories }} · Defeats: {{ game.statistics.defeats }} · Tiles walked: {{ game.statistics.steps }}</p>
           <ul class="achievement-list">
@@ -205,10 +241,11 @@
               <span class="location-tag">{{ achievement.unlocked ? 'Earned' : 'Locked' }}</span>
             </li>
           </ul>
-        </section>
+        </details>
       </aside>
     </div>
 
+    <details class="settings panel"><summary>Settings &amp; saves</summary>
     <section class="save-panel" aria-labelledby="preferences-heading">
       <h2 id="preferences-heading">Game preferences</h2>
       <div class="preference-controls">
@@ -230,6 +267,7 @@
       </div>
       <p v-if="fileMessage" class="file-message" role="status">{{ fileMessage }}</p>
     </section>
+    </details>
   </div>
 </template>
 
@@ -240,9 +278,11 @@ import { enemyById, enraged, guarded } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
+import { questGuidance, worldRegions } from '../guidance.js'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
 import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection } from '../villageMap.js'
+import { recipes, craftIssue, craftWarnings } from '../crafting.js'
 import { merchantListings, canVisitMerchant, tradeTotal } from '../merchant.js'
 import { questJournalGroups, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId, ironpeakUnlocked, ironpeakUnlockHint, citadelUnlocked, citadelUnlockHint, finalBossDefeated, finalQuestId } from '../quests.js'
 
@@ -250,10 +290,14 @@ export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
+    return { recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
   },
   computed: {
     game() { return this.session.game },
+    nearbyVillagers() { return this.villagers.filter(npc => this.canTalk(npc)) },
+    guidance() { return this.preferences.hideGuide ? null : questGuidance(this.game, this.trackedQuest) },
+    trackedQuest() { return this.questGroups.active.some(([id]) => id === this.preferences.trackedQuest) ? this.preferences.trackedQuest : '' },
+    world() { return worldRegions(this.game) },
     maximumHealth() { return maxHp(this.game.level) },
     playerAttack() { return attackDamage(this.game.level, this.game.equipment) },
     playerDefence() { return defence(this.game.equipment) },
@@ -295,6 +339,8 @@ export default {
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    toggleGuide() { this.preferences.hideGuide = !this.preferences.hideGuide; this.persistPreferences() },
+    trackQuest(id) { this.preferences.trackedQuest = id; this.persistPreferences() },
     questStatus(id) { return questStatus(this.game, id) },
     npcName(id) { return this.villagers.find(npc => npc.id === id)?.name },
     canAccept(id) { return canAcceptQuest(this.game, id) },
@@ -305,10 +351,11 @@ export default {
       const article = button?.closest('article')
       const message = gameState.questAction(action, id, index)
       this.record(message)
+      if (message && this.preferences.trackedQuest && questStatus(this.game, this.preferences.trackedQuest) === 'Claimed') this.trackQuest('')
       if (message && button) this.$nextTick(() => {
         if (!button.isConnected || button.disabled) {
           if (article?.isConnected) article.focus()
-          else this.$refs.questHeading?.focus()
+          else this.$refs.movement?.focus()
         }
       })
     },
@@ -321,6 +368,23 @@ export default {
         if (!button.isConnected || button.disabled) this.$refs.shopHeading?.focus()
       })
     },
+    craftIssue(id) { return craftIssue(this.game, id) },
+    craftWarnings(id) { return craftWarnings(this.game, id) },
+    gearComparison(id) {
+      const item = itemDefinitions[id]
+      const current = itemDefinitions[this.game.equipment[item.type.toLowerCase()]]
+      const delta = stat => (item[stat] ?? 0) - (current?.[stat] ?? 0)
+      const signed = n => n > 0 ? '+' + n : String(n)
+      return 'vs equipped: ' + signed(delta('attack')) + ' attack, ' + signed(delta('defence')) + ' defence'
+    },
+    craftItem(id, event) {
+      if (this.craftWarnings(id).length && !window.confirm('These materials may be needed for a quest. Craft anyway?')) return
+      const button = event.currentTarget
+      const message = gameState.craft(id)
+      this.tradeMessage = message ?? gameState.state.saveStatus
+      this.record(message)
+      this.$nextTick(() => { if (button.disabled) this.$refs.shopHeading?.focus() })
+    },
     gearOptions(slot) { return Object.keys(this.game.inventory).filter(id => validEquipmentChoice(this.game.inventory, slot, id)) },
     equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
@@ -329,6 +393,7 @@ export default {
       if (!conversation) return
       this.talkingTo = npc.id
       this.record(conversation.greeting)
+      this.$nextTick(() => this.$refs.conversationHeading?.focus())
     },
     move(direction) {
       this.tradeMessage = ''
@@ -375,7 +440,7 @@ export default {
       } else if (message && action === 'explore' && this.game.enemy) {
         this.combatAnimationKey = 0
         this.$nextTick(() => this.$refs.attackButton?.focus({ preventScroll: true }))
-      } else if (message && ((inCombat && !this.game.enemy) || ['enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
+      } else if (message && ((inCombat && !this.game.enemy) || (action === 'potion' && !this.canUsePotion) || action === 'healAtInn' || ['enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
         this.$nextTick(() => this.$refs.movement?.focus())
       }
       if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
@@ -418,6 +483,7 @@ export default {
           this.movementStatus = ''
           this.events = []
           this.showCompletion = true
+          this.trackQuest('')
           this.record('Adventure restored from a backup.')
         }
         this.fileMessage = gameState.state.saveStatus
@@ -436,6 +502,7 @@ export default {
         this.tradeMessage = ''
         this.movementStatus = ''
         this.showCompletion = true
+        this.trackQuest('')
         this.events = []
         this.record('Adventure reset. A new journey begins.')
       }
@@ -564,5 +631,54 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .movement-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .save-panel { padding: 14px; }
   .save-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+/* Map-first layout: keep the playfield and live actions together. */
+.page-heading { margin-bottom: 10px; align-items: center; }
+.page-heading h1 { font-size: clamp(1.4rem, 3vw, 2rem); }
+.page-heading p { margin: 0; }
+.stats { margin-bottom: 14px; gap: 8px; }
+.stat { padding: 8px 12px; border-radius: 9px; }
+.stat strong { font-size: 1.15rem; margin: 0; line-height: 1.3; }
+.stat span { font-size: .72rem; }
+.stat small { font-size: .75rem; }
+.stat progress { margin-top: 4px; height: 6px; }
+.dashboard { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.world-column, .side-panel { gap: 10px; }
+.world-content { padding: 10px 14px 14px; }
+.world-content > .world-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.world-content .scene-status { margin: 0 0 8px; min-height: 0; font-size: .9rem; }
+.map-objective { margin: 0; padding: 8px 14px; background: #263c2f; color: #f7e5ab; font-size: .85rem; }
+.movement-help { margin: 6px 14px; }
+.movement-controls { padding-bottom: 4px; }
+.movement-status { margin-bottom: 4px; font-size: .78rem; }
+.movement-status:empty { display: none; }
+.panel { padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.panel > summary { font-weight: 700; color: #e9d39d; cursor: pointer; min-height: 44px; padding-block: 10px; }
+.panel[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.panel > h2 { font-size: 1.1rem; }
+.settings { margin-top: 12px; }
+.recent-event { padding: 10px 14px; background: var(--panel); border-left: 3px solid #e9d39d; margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+.guide { padding: 14px; }
+.guide h2 { font-size: 1.3rem; }
+.tracking { display: grid; gap: 4px; margin: 10px 0; color: var(--muted); font-size: .85rem; }
+.tracking select { min-width: 0; width: 100%; min-height: 44px; font: inherit; color: #e4eee4; background: #263b30; border: 1px solid #526b59; border-radius: 8px; padding: 6px; }
+.next-step { padding: 10px; border-left: 3px solid #e9d39d; background: #243b2e; overflow-wrap: anywhere; }
+.next-step p { margin: 4px 0; }
+.recipe-icon { display: inline-block; width: 26px; height: 26px; vertical-align: middle; margin-right: 4px; }
+.next-step small, .region-list small { display: block; color: var(--muted); }
+.region-list { list-style: none; padding: 0; margin: 0; }
+.region-list li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 760px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .world-column { display: contents; }
+  .world { grid-row: 1; }
+  .side-panel { grid-row: 2; }
+}
+@media (max-width: 480px) {
+  .movement-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stat { padding: 6px 8px; }
+  .actions { display: flex; }
+  .actions button { flex: 1 1 auto; }
 }
 </style>

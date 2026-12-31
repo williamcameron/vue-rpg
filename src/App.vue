@@ -30,7 +30,7 @@ body {
 .topbar-inner {
   max-width: 1160px;
   margin: auto;
-  padding: 16px 24px;
+  padding: 8px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -59,11 +59,11 @@ nav a.router-link-exact-active {
   text-underline-offset: 4px;
 }
 :focus-visible { outline: 3px solid #f1d48b; outline-offset: 3px; }
-.shell { max-width: 1160px; margin: auto; padding: 28px 24px 48px; }
+.shell { max-width: 1160px; margin: auto; padding: 12px 24px 32px; }
 @media (max-width: 480px) {
   .topbar-inner { padding: 12px 16px; gap: 8px; }
-  .topbar-inner nav { width: 100%; }
-  nav a { text-align: center; flex: 1; }
-  .shell { padding: 20px 14px 32px; }
+  .topbar-inner nav { width: auto; }
+  nav a { text-align: center; padding: 8px; font-size: .85rem; }
+  .shell { padding: 10px 12px 24px; }
 }
 </style>

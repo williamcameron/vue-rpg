@@ -39,3 +39,11 @@ Work in ascending issue order unless a focused attempt is blocked or cannot make
 - [#115](https://github.com/williamcameron/vue-rpg/issues/115) — [35 | v1.0] Expand content to full release targets
 - [#116](https://github.com/williamcameron/vue-rpg/issues/116) — [36 | v1.0] Perform release verification and documentation
 - [#120](https://github.com/williamcameron/vue-rpg/issues/120) — Expand the README and in-game player guide
+
+## Post-v1.0 player experience
+
+- [#148](https://github.com/williamcameron/vue-rpg/issues/148) — Map-first interface and compact HUD
+- [#149](https://github.com/williamcameron/vue-rpg/issues/149) — Guided adventure and quest tracking
+- [#150](https://github.com/williamcameron/vue-rpg/issues/150) — Tactical combat intentions
+- [#151](https://github.com/williamcameron/vue-rpg/issues/151) — Crafting and character loadouts
+- [#152](https://github.com/williamcameron/vue-rpg/issues/152) — Endgame expeditions

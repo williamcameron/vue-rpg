@@ -29,7 +29,10 @@ export const merchantPrices = {
   'citadel-mail': { sell: 24 },
   'rune-shield': { sell: 18 },
   'void-essence': { sell: 10 },
-  'eclipse-staff': { sell: 28 }
+  'eclipse-staff': { sell: 28 },
+  'thorn-band': { sell: 4 },
+  'shell-ward': { sell: 4 },
+  'trail-charm': { sell: 3 }
 }
 
 // Buyable stock and owned sell-only loot are the only relevant shop rows.
