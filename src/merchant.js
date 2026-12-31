@@ -15,7 +15,21 @@ export const merchantPrices = {
   'frostweave-armour': { sell: 14 },
   'ironpeak-blade': { sell: 18 },
   'crag-shield': { sell: 12 },
-  'ironpeak-ore': { sell: 5 }
+  'ironpeak-ore': { sell: 5 },
+  'stone-mail': { sell: 8 },
+  'cave-shard': { sell: 3 },
+  'echo-crystal': { sell: 4 },
+  'shadow-charm': { sell: 8 },
+  'steel-sabre': { sell: 10 },
+  'rime-crystal': { sell: 6 },
+  'rime-ring': { sell: 15 },
+  'peak-hammer': { sell: 20 },
+  'giant-core': { sell: 8 },
+  'obsidian-fang': { sell: 8 },
+  'citadel-mail': { sell: 24 },
+  'rune-shield': { sell: 18 },
+  'void-essence': { sell: 10 },
+  'eclipse-staff': { sell: 28 }
 }
 
 const merchant = villageNpcs.find(npc => npc.id === 'merchant')

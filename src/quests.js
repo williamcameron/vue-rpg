@@ -10,6 +10,15 @@ export const caveUnlocked = game => caveReady(game) && !!game.quests[caveQuestId
 export const bossDefeated = game => game.quests[caveQuestId]?.progress[0] === 1
 export const ironpeakUnlocked = game => game.level >= 8 && caveReady(game) && game.quests[caveQuestId]?.claimed === true
 
+export const finalQuestId = 'citadel-regent'
+const cavernHint = 'Reach level 4 and claim The cave champion to explore deeper cave quests.'
+const cavernReady = game => game.level >= 4 && game.quests[caveQuestId]?.claimed === true
+export const citadelUnlockHint = 'Reach level 10, claim Highland patrol and Forged in the peaks, then accept The citadel regent from Elder Mira.'
+const citadelReady = game => game.level >= 10 && ironpeakUnlocked(game) &&
+  game.quests['highland-patrol']?.claimed === true && game.quests['ironpeak-ore']?.claimed === true
+export const citadelUnlocked = game => citadelReady(game) && !!game.quests[finalQuestId]
+export const finalBossDefeated = game => game.quests[finalQuestId]?.progress[0] === 1
+
 export const questDefinitions = {
   'forest-supplies': {
     title: 'Forest supplies', giver: 'elder', rewardGold: 6,
@@ -62,6 +71,82 @@ export const questDefinitions = {
     objectives: [
       { type: 'collect', target: 'ironpeak-ore', quantity: 2, label: 'Collect Ironpeak ore from sentinels' },
       { type: 'deliver', target: 'ironpeak-ore', quantity: 2, npc: 'merchant', label: 'Deliver Ironpeak ore to Merchant Bram' }
+    ]
+  },
+  'cavern-survey': {
+    title: 'Cavern survey', giver: 'elder', rewardGold: 20, requires: cavernReady, unlockHint: cavernHint,
+    description: 'Clear the deeper paths of two stone crawlers.',
+    offer: 'Clear the deeper paths of two stone crawlers.',
+    objectives: [
+      { type: 'kill', target: 'stone-crawler', quantity: 2, label: 'Defeat stone crawlers' }
+    ]
+  },
+  'echo-crystals': {
+    title: 'Echo crystals', giver: 'merchant', rewardGold: 25, requires: cavernReady, unlockHint: cavernHint,
+    description: 'Bring Bram two crystals dropped by shadow acolytes.',
+    offer: 'Bring Bram two crystals dropped by shadow acolytes.',
+    objectives: [
+      { type: 'collect', target: 'echo-crystal', quantity: 2, label: 'Collect echo crystals' },
+      { type: 'deliver', target: 'echo-crystal', quantity: 2, npc: 'merchant', label: 'Deliver echo crystals to Bram' }
+    ]
+  },
+  'brute-threat': {
+    title: 'Brute threat', giver: 'elder', rewardGold: 30, requires: cavernReady, unlockHint: cavernHint,
+    description: 'Defeat two cavern brutes in the cave depths.',
+    offer: 'Defeat two cavern brutes in the cave depths.',
+    objectives: [
+      { type: 'kill', target: 'cavern-brute', quantity: 2, label: 'Defeat cavern brutes' }
+    ]
+  },
+  'rime-research': {
+    title: 'Rime research', giver: 'merchant', rewardGold: 40, requires: ironpeakUnlocked, unlockHint: ironpeakUnlockHint,
+    description: 'Collect two rime crystals from snow wraiths for Bram.',
+    offer: 'Collect two rime crystals from snow wraiths for Bram.',
+    objectives: [
+      { type: 'collect', target: 'rime-crystal', quantity: 2, label: 'Collect rime crystals' },
+      { type: 'deliver', target: 'rime-crystal', quantity: 2, npc: 'merchant', label: 'Deliver rime crystals to Bram' }
+    ]
+  },
+  'giant-watch': {
+    title: 'Giant watch', giver: 'elder', rewardGold: 50, requires: ironpeakUnlocked, unlockHint: ironpeakUnlockHint,
+    description: 'Defeat two ridge giants to secure the mountain trail.',
+    offer: 'Defeat two ridge giants to secure the mountain trail.',
+    objectives: [
+      { type: 'kill', target: 'ridge-giant', quantity: 2, label: 'Defeat ridge giants' }
+    ]
+  },
+  'citadel-vanguard': {
+    title: 'Citadel vanguard', giver: 'elder', rewardGold: 60, requires: citadelReady, unlockHint: citadelUnlockHint,
+    description: 'Defeat two citadel hounds and one rune knight.',
+    offer: 'Defeat two citadel hounds and one rune knight.',
+    objectives: [
+      { type: 'kill', target: 'citadel-hound', quantity: 2, label: 'Defeat citadel hounds' },
+      { type: 'kill', target: 'rune-knight', quantity: 1, label: 'Defeat a rune knight' }
+    ]
+  },
+  'void-essence': {
+    title: 'Void research', giver: 'merchant', rewardGold: 55, requires: citadelReady, unlockHint: citadelUnlockHint,
+    description: 'Bring Bram two void essences recovered from void mages.',
+    offer: 'Bring Bram two void essences recovered from void mages.',
+    objectives: [
+      { type: 'collect', target: 'void-essence', quantity: 2, label: 'Collect void essences' },
+      { type: 'deliver', target: 'void-essence', quantity: 2, npc: 'merchant', label: 'Deliver void essences to Bram' }
+    ]
+  },
+  'rune-watch': {
+    title: 'Rune watch', giver: 'elder', rewardGold: 65, requires: citadelReady, unlockHint: citadelUnlockHint,
+    description: 'Break the citadel guard by defeating two rune knights.',
+    offer: 'Break the citadel guard by defeating two rune knights.',
+    objectives: [
+      { type: 'kill', target: 'rune-knight', quantity: 2, label: 'Defeat rune knights' }
+    ]
+  },
+  [finalQuestId]: {
+    title: 'The citadel regent', giver: 'elder', rewardGold: 100, requires: citadelReady, unlockHint: citadelUnlockHint,
+    description: 'Defeat the regent at the heart of the Dark Citadel and return to Mira.',
+    offer: 'Defeat the regent at the heart of the Dark Citadel and return to Mira.',
+    objectives: [
+      { type: 'kill', target: 'citadel-regent', quantity: 1, label: 'Defeat the citadel regent' }
     ]
   }
 }

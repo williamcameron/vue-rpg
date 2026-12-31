@@ -13,7 +13,22 @@ export const itemDefinitions = {
   'frostweave-armour': { name: 'Frostweave armour', type: 'Armour', defence: 3, description: 'Layered winter armour from Ironpeak. +3 defence.' },
   'ironpeak-blade': { name: 'Ironpeak blade', type: 'Weapon', attack: 4, description: 'A sharp mountain-forged sword. +4 attack.' },
   'crag-shield': { name: 'Crag shield', type: 'Shield', defence: 2, description: 'A reinforced stone-and-iron shield. +2 defence.' },
-  'ironpeak-ore': { name: 'Ironpeak ore', type: 'Material', description: 'Dense metal recovered from an iron sentinel.' }
+  'ironpeak-ore': { name: 'Ironpeak ore', type: 'Material', description: 'Dense metal recovered from an iron sentinel.' },
+  'stone-mail': { name: 'Stone mail', type: 'Armour', defence: 2, description: 'Tough stone-plated mail. +2 defence.' },
+  'cave-shard': { name: 'Cave shard', type: 'Material', description: 'A fragment hardened by the cave depths.' },
+  'echo-crystal': { name: 'Echo crystal', type: 'Material', description: 'A crystal resonating with underground magic.' },
+  'shadow-charm': { name: 'Shadow charm', type: 'Accessory', attack: 1, defence: 1, description: 'A protective charm. +1 attack and defence.' },
+  'steel-sabre': { name: 'Steel sabre', type: 'Weapon', attack: 3, description: 'A balanced blade. +3 attack.' },
+  'rime-crystal': { name: 'Rime crystal', type: 'Material', description: 'A frost crystal from a snow wraith.' },
+  'rime-ring': { name: 'Rime ring', type: 'Accessory', attack: 3, description: 'A ring infused with frost. +3 attack.' },
+  'peak-hammer': { name: 'Peak hammer', type: 'Weapon', attack: 5, description: 'A heavy mountain hammer. +5 attack.' },
+  'giant-core': { name: 'Giant core', type: 'Material', description: 'A dense fragment from a ridge giant.' },
+  'obsidian-fang': { name: 'Obsidian fang', type: 'Material', description: 'A fang from a citadel hound.' },
+  'citadel-mail': { name: 'Citadel mail', type: 'Armour', defence: 4, description: 'Runic plate armour. +4 defence.' },
+  'rune-shield': { name: 'Rune shield', type: 'Shield', defence: 3, description: 'A warded shield. +3 defence.' },
+  'void-essence': { name: 'Void essence', type: 'Material', description: 'A trace of strange citadel magic.' },
+  'eclipse-staff': { name: 'Eclipse staff', type: 'Weapon', attack: 6, description: 'A staff charged with eclipse magic. +6 attack.' },
+  'regent-seal': { name: 'Regent seal', type: 'Accessory', attack: 4, description: 'Proof of victory over the Dark Citadel. +4 attack.' }
 }
 
 const validQuantity = quantity => Number.isSafeInteger(quantity) && quantity > 0

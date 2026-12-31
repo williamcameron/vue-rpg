@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules, { maxHp, xpThreshold } from '../src/game.js'
-import { caveRows, caveEntrance, regionTileAt } from '../src/villageMap.js'
-import { caveEncounters, enemyById, enraged } from '../src/enemies.js'
-import { acceptQuest, claimQuest, questStatus, caveUnlocked, bossDefeated, caveQuestId } from '../src/quests.js'
+import { caveRows, caveEntrance, regionTileAt, ironpeakEntrance, citadelEntrance } from '../src/villageMap.js'
+import { caveEncounters, enemyById, enraged, guarded, regionEncounters } from '../src/enemies.js'
+import { acceptQuest, claimQuest, questStatus, caveUnlocked, bossDefeated, caveQuestId, questDefinitions, citadelUnlocked, finalBossDefeated, finalQuestId } from '../src/quests.js'
 import { describeAction } from '../src/adventureLog.js'
 import { achievements, freshStatistics } from '../src/progress.js'
 import { createGameState } from '../src/gameState.js'
@@ -196,7 +196,7 @@ test('cave actions and statistics persist atomically through the shared game sta
   assert.equal(loaded.state.game.statistics.steps, 2)
 })
 
-test('first adventure is playable from a fresh save through level five, all quests and the one-time boss', () => {
+test('full adventure is playable from a fresh save through all fifteen quests, ten levels and both bosses', () => {
   const data = new Map()
   const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
   let session = createGameState(() => storage)
@@ -311,4 +311,153 @@ test('first adventure is playable from a fresh save through level five, all ques
   assert.equal(game().level, 5)
   assert.equal(questStatus(game(), caveQuestId), 'Claimed')
   assert.equal(game().inventory['chieftain-medal'], 1)
+
+  // Reuse the same real character; don't seed XP, gear, gold or quest flags.
+  const accept = ids => {
+    for (const id of ids) {
+      if (questDefinitions[id].giver === 'elder') visitElder()
+      else visitMerchant()
+      assert.ok(session.questAction('accept', id), id)
+    }
+  }
+  const claim = ids => {
+    for (const id of ids) {
+      const quest = questDefinitions[id]
+      quest.objectives.forEach((objective, index) => {
+        if (objective.type === 'deliver') {
+          visitMerchant()
+          assert.ok(session.questAction('deliver', id, index), id)
+        }
+      })
+      if (quest.giver === 'elder') visitElder()
+      else visitMerchant()
+      assert.ok(session.questAction('claim', id), id)
+    }
+  }
+  const heal = () => {
+    while (maxHp(game().level) - game().hp >= 8 && rules.canUsePotion(game())) assert.ok(session.act('potion'))
+  }
+  const fight = id => {
+    const site = regionEncounters[game().location].find(site => site.enemyId === id)
+    assert.ok(site, id)
+    moveTo(site.x, site.y)
+    heal()
+    battle(id)
+  }
+  const enterDepths = () => {
+    enterForest()
+    moveTo(caveEntrance.x, caveEntrance.y)
+    assert.ok(session.act('enterCave'))
+  }
+  const enterPeaks = () => {
+    enterDepths()
+    moveTo(ironpeakEntrance.x, ironpeakEntrance.y)
+    assert.ok(session.act('enterIronpeak'))
+  }
+  const stockPotions = () => {
+    visitMerchant()
+    const count = Math.min(24, Math.floor(game().gold / 4))
+    if (count) assert.ok(session.trade('buy', 'healing-potion', count))
+  }
+  const caveQuests = ['cavern-survey', 'echo-crystals', 'brute-threat']
+  const mountainQuests = ['highland-patrol', 'ironpeak-ore', 'rime-research', 'giant-watch']
+  const finalQuests = ['citadel-vanguard', 'void-essence', 'rune-watch', finalQuestId]
+  session.act('rest')
+  accept(caveQuests)
+  stockPotions()
+  enterDepths()
+  fight('stone-crawler')
+  assert.ok(session.equip('armour', 'stone-mail'))
+  fight('stone-crawler')
+  fight('shadow-acolyte')
+  fight('shadow-acolyte')
+  fight('cavern-brute')
+  assert.ok(session.equip('weapon', 'steel-sabre'))
+  fight('cavern-brute')
+  for (let i = 0; game().level < 8 && i < 20; i++) fight('cavern-brute')
+  assert.equal(game().level, 8)
+  session.act('rest')
+  claim(caveQuests)
+  accept(mountainQuests)
+  stockPotions()
+  enterPeaks()
+  moveTo(citadelEntrance.x, citadelEntrance.y)
+  assert.equal(rules.canEnterCitadel(game()), false)
+  assert.equal(session.act('enterCitadel'), null)
+  fight('frost-wolf')
+  assert.ok(session.equip('armour', 'frostweave-armour'))
+  fight('frost-wolf')
+  fight('iron-sentinel')
+  assert.ok(session.equip('weapon', 'ironpeak-blade'))
+  fight('iron-sentinel')
+  fight('crag-troll')
+  assert.ok(session.equip('shield', 'crag-shield'))
+  fight('snow-wraith')
+  assert.ok(session.equip('accessory', 'rime-ring'))
+  fight('snow-wraith')
+  fight('ridge-giant')
+  assert.ok(session.equip('weapon', 'peak-hammer'))
+  fight('ridge-giant')
+  assert.equal(game().level, 10)
+  assert.equal(citadelUnlocked(game()), false)
+  session.act('rest')
+  claim(mountainQuests)
+  assert.equal(citadelUnlocked(game()), false, 'Final quest acceptance is required')
+  accept(finalQuests)
+  assert.equal(citadelUnlocked(game()), true)
+  stockPotions()
+  enterPeaks()
+  moveTo(citadelEntrance.x, citadelEntrance.y)
+  assert.ok(session.act('enterCitadel'))
+  assert.equal(game().location, 'Citadel')
+  assert.ok(session.act('leave'))
+  assert.deepEqual(game().position, citadelEntrance)
+  assert.ok(session.act('enterCitadel'))
+  fight('citadel-hound')
+  fight('citadel-hound')
+  fight('rune-knight')
+  assert.ok(session.equip('armour', 'citadel-mail'))
+  assert.ok(session.equip('shield', 'rune-shield'))
+  fight('rune-knight')
+  fight('void-mage')
+  assert.ok(session.equip('weapon', 'eclipse-staff'))
+  fight('void-mage')
+  moveTo(7, 5)
+  heal()
+  assert.ok(session.act('explore'))
+  const regent = enemyById('citadel-regent')
+  assert.equal(game().enemy, regent.maxHp)
+  assert.equal(guarded(regent, game().enemy), true)
+  assert.ok(session.act('attack'))
+  const remaining = game().enemy
+  session = createGameState(() => storage)
+  assert.equal(game().enemy, remaining)
+  assert.equal(game().enemyId, regent.id)
+  assert.equal(rules.canLeave(game()), false)
+  let sawRage = false
+  for (let turn = 0; game().enemy && turn < 20; turn++) {
+    if (game().hp <= 12 && rules.canUsePotion(game())) assert.ok(session.act('potion'))
+    else assert.ok(session.act('attack'))
+    if (enraged(regent, game().enemy)) sawRage = true
+  }
+  assert.equal(sawRage, true)
+  assert.equal(finalBossDefeated(game()), true)
+  assert.equal(game().inventory['regent-seal'], 1)
+  const victory = session.exportSave()
+  assert.equal(session.act('explore'), null)
+  assert.equal(session.act('attack'), null)
+  assert.equal(session.exportSave(), victory, 'Defeated regent must not pay twice')
+  session = createGameState(() => storage)
+  assert.equal(finalBossDefeated(game()), true)
+  assert.equal(game().location, 'Citadel')
+  assert.equal(rules.canExplore(game()), false)
+  session.act('rest')
+  claim(finalQuests)
+  assert.equal(game().statistics.defeats, 0)
+  assert.equal(Object.keys(game().quests).length, 15)
+  assert.ok(Object.keys(questDefinitions).every(id => questStatus(game(), id) === 'Claimed'))
+  session = createGameState(() => storage)
+  assert.equal(finalBossDefeated(game()), true)
+  assert.equal(game().quests[finalQuestId].claimed, true)
+  assert.equal(session.questAction('claim', finalQuestId), null)
 })

@@ -4,14 +4,14 @@
     <p>A local, single-player fantasy RPG. Begin in Oakwood Village, venture into the Whispering Forest and build your fortune one encounter at a time.</p>
     <section>
       <h2>How to play</h2>
-      <p>In Oakwood Village, Whispering Forest, Goblin Cave or Ironpeak Pass, focus the map movement area or a direction button and use arrow keys or WASD, or tap the direction buttons. Trees, buildings, the well and rock walls block movement. Snow and paths are walkable. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
+      <p>In any of the five regions, focus the map movement area or a direction button and use arrow keys or WASD, or tap the direction buttons. Trees, buildings, the well and rock walls block movement. Snow, flagstones and paths are walkable; citadel battlements block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
       <ol>
         <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter to encounter a goblin with 9 health. After battle, walk to marked enemy sites to encounter goblins, moss slimes, wild wolves, thorn wisps and stone beetles.</li>
         <li><strong>Attack:</strong> deal 3 damage at level 1 with the starter sword, increasing by 1 per level plus equipment bonuses. Surviving enemies strike back according to their type; check their remaining health before attacking again.</li>
         <li><strong>Defend:</strong> take half the enemy's damage after defence, rounded up, for this turn.</li>
         <li><strong>Use healing potion:</strong> while injured, spend one potion to restore up to 8 health. In combat, the enemy then strikes back; outside combat you heal without retaliation.</li>
         <li><strong>Flee:</strong> end the encounter without rewards and resume exploring from your current tile.</li>
-        <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return to the village without restoring health, from the cave entrance to return to the forest, or from Ironpeak to return to Goblin Cave. You cannot travel through the gate during combat.</li>
+        <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return to the village without restoring health, from the cave entrance to return to the forest, from Ironpeak to return to Goblin Cave, or from Dark Citadel to return to Ironpeak Pass. You cannot travel through the gate during combat.</li>
         <li><strong>Village inn:</strong> walk beside the inn at tile (5, 1) to restore missing health for 3 gold without changing your position. The free Return &amp; rest action still returns you to the village gate.</li>
         <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to its current maximum.</li>
       </ol>
@@ -28,6 +28,7 @@
       </ul>
       <h3>Goblin Cave</h3>
       <p>Reach level 3 (60 XP), claim Forest supplies and accept The cave champion from Mira. Walk to the cave entrance at forest tile (8, 5), then choose Enter Goblin Cave. Fight cave bats and goblin guards at marked sites. The chieftain is at (7, 5) and deals two extra damage once its health reaches half. Equip an upgraded sword, armour and shield, and carry potions. The chieftain awards 24 gold, 30 XP and a chieftain medal (+2 attack) once; return to Mira for an additional 15 gold. After claiming the reward you can keep exploring.</p>
+      <p>At level 4 after claiming The cave champion, accept Cavern survey, Echo crystals and Brute threat from the villagers. Stone crawlers, shadow acolytes and cavern brutes drop defensive armour, charms, stronger weapons and materials. Fight these deeper cave creatures to reach level 8 without relying on early forest encounters.</p>
       <h3>Ironpeak Pass</h3>
       <p>After claiming The cave champion and reaching level 8 (560 cumulative XP), enter Ironpeak Pass from Goblin Cave tile (6, 5). You can train by revisiting earlier enemy sites. Snow and paths are walkable; rocky cliffs are not. Frost wolves at (3, 1) drop Frostweave armour (+3 defence); iron sentinels at (7, 2) drop an Ironpeak blade (+4 attack) and ore; crag trolls at (7, 5) drop a Crag shield (+2 defence). Bring good equipment and use healing potions between battles.</p>
       <ul>
@@ -35,6 +36,9 @@
         <li><strong>Forged in the peaks:</strong> accept from Bram, collect two pieces of ore from sentinels, deliver both to Bram and claim your reward (35 gold).</li>
       </ul>
       <p>Both quests unlock with the pass. Equip new gear outside combat; Bram buys spare mountain loot. Return through the gate at (0, 0) to Goblin Cave, or use Return &amp; rest to heal in the village.</p>
+      <p>Snow wraiths and ridge giants provide more powerful gear and materials. Accept Rime research from Bram and Giant watch from Mira to earn additional rewards while reaching level 10.</p>
+      <h3>Dark Citadel</h3>
+      <p>At level 10 (900 cumulative XP), claim Highland patrol and Forged in the peaks, then accept The citadel regent from Mira. The final gate is at Ironpeak tile (6, 5). Take the Citadel vanguard, Void research and Rune watch quests before leaving the village. Defeat hounds, rune knights and void mages to earn upgrades. The regent at (7, 5) has 100 health: its guard reduces each hit by 3 above half health, then it enrages and retaliates for 4 extra damage. Equip the citadel mail, rune shield and eclipse staff and heal between battles. Victory unlocks the completion screen and awards the regent seal once. Return to Mira for the final quest reward; you can continue exploring and finish any outstanding quests.</p>
       <p>Only victories and loot earned after acceptance count. Quest progress saves automatically, and each reward can be claimed only once.</p>
       <p>Achievements are earned from saved battle wins, steps, levels, quest claims and the boss victory. Counts from earlier releases start at zero for new recorded activity; existing level and quest milestones still count.</p>
       <p>In Game preferences, enable optional combat sound effects (off by default) or turn combat animations off. Reduced-motion system settings always suppress the animation. Preferences stay on this browser and are separate from exported saves.</p>

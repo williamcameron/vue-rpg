@@ -1,7 +1,7 @@
-import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance, atIronpeakEntrance, ironpeakEntrance } from './villageMap.js'
-import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged } from './enemies.js'
+import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance, atIronpeakEntrance, ironpeakEntrance, atCitadelEntrance, citadelEntrance } from './villageMap.js'
+import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged, guarded } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
-import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet } from './quests.js'
+import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet, citadelUnlocked, finalBossDefeated } from './quests.js'
 
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
@@ -79,7 +79,9 @@ export default {
       if (Object.keys(game.quests).some(id => !questRequirementsMet(game, id))) return null
       if (game.location === 'Cave' && !caveUnlocked(game)) return null
       if (game.location === 'Ironpeak' && !ironpeakUnlocked(game)) return null
+      if (game.location === 'Citadel' && !citadelUnlocked(game)) return null
       if (game.enemyId === 'goblin-chieftain' && bossDefeated(game)) return null
+      if (game.enemyId === 'citadel-regent' && finalBossDefeated(game)) return null
       // Defeated saves from earlier releases recover without changing earned rewards.
       if (!game.hp) this.rest(game)
       return { game, migrated: s.version === 1 }
@@ -105,10 +107,11 @@ export default {
   },
   encounterAt(s) {
     if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
-    if ((s.location === 'Cave' && !caveUnlocked(s)) || (s.location === 'Ironpeak' && !ironpeakUnlocked(s))) return undefined
+    if ((s.location === 'Cave' && !caveUnlocked(s)) || (s.location === 'Ironpeak' && !ironpeakUnlocked(s)) || (s.location === 'Citadel' && !citadelUnlocked(s))) return undefined
     const { x, y } = regionDisplayPosition(s.location, s.position)
     const enemy = enemyAt(s.location, x, y)
-    return enemy?.id === 'goblin-chieftain' && bossDefeated(s) ? undefined : enemy
+    if (enemy?.id === 'goblin-chieftain' && bossDefeated(s) || enemy?.id === 'citadel-regent' && finalBossDefeated(s)) return undefined
+    return enemy
   },
   canExplore(s) {
     return s.hp > 0 && !s.enemy && !!this.encounterAt(s)
@@ -137,12 +140,23 @@ export default {
     s.location = 'Ironpeak'
     s.position = { x: 0, y: 0 }
   },
+  canEnterCitadel(s) {
+    return s.hp > 0 && !s.enemy && atCitadelEntrance(s) && citadelUnlocked(s)
+  },
+  enterCitadel(s) {
+    if (!this.canEnterCitadel(s)) return
+    s.location = 'Citadel'
+    s.position = { x: 0, y: 0 }
+  },
   canLeave(s) {
-    return ['Forest', 'Cave', 'Ironpeak'].includes(s.location) && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
+    return ['Forest', 'Cave', 'Ironpeak', 'Citadel'].includes(s.location) && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
   },
   leave(s) {
     if (!this.canLeave(s)) return
-    if (s.location === 'Ironpeak') {
+    if (s.location === 'Citadel') {
+      s.location = 'Ironpeak'
+      s.position = { ...citadelEntrance }
+    } else if (s.location === 'Ironpeak') {
       s.location = 'Cave'
       s.position = { ...ironpeakEntrance }
     } else if (s.location === 'Cave') {
@@ -156,7 +170,8 @@ export default {
   attack(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
-    s.enemy = Math.max(0, s.enemy - attackDamage(s.level, s.equipment))
+    const damage = Math.max(1, attackDamage(s.level, s.equipment) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
+    s.enemy = Math.max(0, s.enemy - damage)
     if (s.enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
     else {
       s.enemyId = null
