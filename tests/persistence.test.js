@@ -200,7 +200,7 @@ test('victory persists rewards and cleared encounter together and never pays aga
 })
 
 test('defeat persists village recovery without rewarding the encounter', () => {
-  const start = { ...rules.fresh(), hp: 1, gold: 12, xp: 20,
+  const start = { ...rules.fresh(), level: 2, hp: 1, gold: 12, xp: 20,
     position: { x: 5, y: 2 }, location: 'Forest', enemy: 9, enemyId: 'wild-wolf' }
   start.inventory['healing-potion'] = 0
   for (const action of ['attack', 'defend']) {
@@ -208,7 +208,7 @@ test('defeat persists village recovery without rewarding the encounter', () => {
     const session = createGameState(() => storage)
     assert.match(session.act(action), /defeated and recovered in Oakwood Village/)
     assert.deepEqual(writes, [backupKey, key])
-    const expected = { ...start, hp: 20, position: { x: 0, y: 0 }, location: 'Village', enemy: 0, enemyId: null }
+    const expected = { ...start, level: 2, hp: 22, position: { x: 0, y: 0 }, location: 'Village', enemy: 0, enemyId: null }
     assert.deepEqual(JSON.parse(data.get(key)), expected)
     assert.deepEqual(createGameState(() => storage).state.game, expected)
   }
@@ -232,4 +232,34 @@ test('enemy loot, gold, XP and resolved encounter persist in one snapshot withou
   assert.equal(reloaded.act('attack'), null)
   assert.equal(writes.length, previous + 2)
   assert.deepEqual(reloaded.state.game, saved)
+})
+
+test('level-up, rewards and health persist together; reload does not add levels or health again', () => {
+  const start = { ...rules.fresh(), xp: 18, hp: 14 }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  session.act('explore')
+  session.act('attack'); session.act('attack')
+  const previous = writes.length
+  assert.match(session.act('attack'), /Level up! Reached level 2/)
+  assert.deepEqual(writes.slice(previous), [backupKey, key])
+  const saved = JSON.parse(data.get(key))
+  assert.deepEqual([saved.level, saved.hp, saved.xp, saved.gold, saved.enemy], [2, 12, 23, 3, 0])
+  const restored = createGameState(() => storage)
+  assert.deepEqual(restored.state.game, saved)
+  assert.equal(restored.act('attack'), null)
+  assert.equal(writes.length, previous + 2)
+})
+
+test('loading an older high-XP save preserves original bytes until a meaningful action', () => {
+  const start = { ...rules.fresh(), xp: 127, hp: 15 }
+  const original = JSON.stringify(start)
+  const { data, writes, storage } = fixture([[key, original]])
+  const session = createGameState(() => storage)
+  assert.deepEqual([session.state.game.level, session.state.game.xp, session.state.game.hp], [4, 127, 21])
+  assert.equal(data.get(key), original)
+  assert.equal(writes.length, 0)
+  session.act('rest')
+  assert.equal(data.get(backupKey), original)
+  assert.equal(createGameState(() => storage).state.game.hp, 26)
 })
