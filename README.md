@@ -6,7 +6,7 @@ Use Node.js 22 (22.13 or later).
 
 ## Player-facing improvements
 
-The map-first adventure places core controls close to the HUD and playfield. Open the Character panels, Quest journal, and Settings & saves as needed; the Journey guide suggests the next campaign milestone, lets you track an available quest, and marks its target or next region gate. Hide the guide to explore freely.
+The map-first adventure places core controls close to the HUD and playfield. Open the Character panels, Quest journal, and Settings & saves as needed; the Journey guide suggests the next campaign milestone, lets you track an available quest, and marks its target or next region gate. The highlighted direction and remaining step count guide you around obstacles, stopping next to villagers rather than on their buildings. Movement and quest actions remain manual. Hide the guide directly above the map to explore freely or restore it in the Journey guide panel.
 
 Bram's workshop offers three optional accessory recipes (Thorn band, Shell ward and Trail charm) using existing forest materials and gold. Compare their attack and defence against the equipped accessory before crafting. Materials needed for an active quest delivery trigger a confirmation. The original campaign remains unchanged; the catalogue now contains 33 items.
 

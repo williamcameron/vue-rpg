@@ -1,4 +1,4 @@
-import { regionNames, villageNpcs, caveEntrance, ironpeakEntrance, citadelEntrance } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, movementOffsets, regionNames, villageNpcs, caveEntrance, ironpeakEntrance, citadelEntrance } from './villageMap.js'
 import { regionEncounters, enemyById } from './enemies.js'
 import { questDefinitions, questStatus, caveUnlocked, ironpeakUnlocked, citadelUnlocked, caveUnlockHint, ironpeakUnlockHint, citadelUnlockHint, bossDefeated, finalBossDefeated } from './quests.js'
 
@@ -52,15 +52,41 @@ export function questGuidance(game, tracked = '') {
     } else if (objective.type === 'kill') target = enemyTarget(game, enemy => enemy.id === objective.target)
     else target = enemyTarget(game, enemy => !!enemy.rewards.loot[objective.target])
   }
-  if (!target) return { id, title: quest.title, text, progress, marker: null }
+  if (!target) return { id, title: quest.title, text: text + ' — no available target; check your journal.', progress, marker: null }
   const from = regions.indexOf(game.location), to = regions.indexOf(target.region)
   const access = worldRegions(game)
-  let marker = target, travel = ''
+  let marker = target, travel = '', gateLocked = false
   if (from !== to) {
     const next = from < to ? from + 1 : from - 1
     marker = { region: game.location, ...(from < to ? exits[from] : { x: 0, y: 0 }) }
     travel = 'Head to the gate for ' + regionNames[regions[next]]
-    if (!access[next].unlocked) travel += ' (locked: ' + access[next].hint + ')'
+    gateLocked = !access[next].unlocked
+    if (gateLocked) travel += ' (locked: ' + access[next].hint + ')'
   }
-  return { id, title: quest.title, text, progress, target: target.name + ' · ' + regionNames[target.region], travel, marker }
+  return { id, title: quest.title, text, progress, target: target.name + ' · ' + regionNames[target.region], travel, marker, gateLocked }
+}
+
+// Read-only shortest walk to the current marker. NPC buildings are not walkable:
+// guide to an adjacent tile instead, using the same collision rules as movement.
+export function objectiveRoute(game, guidance) {
+  const marker = guidance?.marker
+  if (!marker || marker.region !== game.location || !game.hp || game.enemy) return null
+  const npc = game.location === 'Village' && villageNpcs.find(npc => npc.x === marker.x && npc.y === marker.y && npc.name === marker.name)
+  const reached = ({ x, y }) => Math.abs(x - marker.x) + Math.abs(y - marker.y) === (npc ? 1 : 0)
+  const start = regionDisplayPosition(game.location, game.position)
+  const queue = [{ ...start, steps: 0, direction: null }]
+  const visited = new Set([start.x + ',' + start.y])
+  for (const point of queue) {
+    if (reached(point)) {
+      if (point.steps) return { direction: point.direction, text: 'Move ' + point.direction + ' · ' + point.steps + (point.steps === 1 ? ' step' : ' steps') + ' to objective' }
+      return { direction: null, text: npc ? 'Talk to ' + npc.name : guidance.gateLocked ? 'Gate locked — meet the requirements first.' : 'At the objective — use an available action.' }
+    }
+    for (const [direction, [dx, dy]] of Object.entries(movementOffsets)) {
+      const x = point.x + dx, y = point.y + dy, key = x + ',' + y
+      if (visited.has(key) || !regionTileAt(game.location, x, y)?.walkable) continue
+      visited.add(key)
+      queue.push({ x, y, steps: point.steps + 1, direction: point.direction ?? direction })
+    }
+  }
+  return null
 }

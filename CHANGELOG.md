@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Make quest markers actionable with collision-aware one-step guidance, NPC-adjacent routing, a highlighted direction, direct guide dismissal and more honest locked-gate feedback. Compact the playfield further, preserve mobile reading/focus order and prioritise the guided NPC without blocking free exploration ([#148](https://github.com/williamcameron/vue-rpg/issues/148), [#149](https://github.com/williamcameron/vue-rpg/issues/149)).
+
 - Introduce deterministic wolf, beetle and goblin guard intentions, attack/defend/potion previews, heavy-attack counters and recovery windows; validate persisted tactical phases and keep original combat/reward compatibility ([#150](https://github.com/williamcameron/vue-rpg/issues/150)).
 - Unlock three repeatable endgame expeditions after claiming the regent quest, with actual combat/constraint tracking, one-time claim rewards and persistent personal bests; compact the combat playfield ([#152](https://github.com/williamcameron/vue-rpg/issues/152), [#148](https://github.com/williamcameron/vue-rpg/issues/148)).
 
