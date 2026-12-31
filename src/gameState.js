@@ -124,8 +124,10 @@ export function createGameState(getStorage = () => window.localStorage) {
       return true
     },
     reset() {
-      state.game = rules.fresh()
-      save(state.game, true)
+      const nextGame = rules.fresh()
+      if (!save(nextGame, true)) return false
+      state.game = nextGame
+      return true
     }
   }
 }

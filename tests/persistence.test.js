@@ -75,10 +75,49 @@ test('concurrent primary changes are not overwritten; confirmed reset replaces t
   assert.equal(session.importSave(old, () => true), false)
   assert.equal(data.get(key), external)
   assert.equal(session.state.game.gold, 15)
+  const before = session.exportSave()
+  assert.equal(session.reset(), false)
+  assert.equal(session.exportSave(), before)
+  assert.equal(data.get(key), external)
+  assert.equal(data.get(backupKey), old)
+  assert.match(session.state.saveStatus, /changed elsewhere/)
+
   const reloaded = createGameState(() => storage)
-  reloaded.reset()
-  assert.equal(JSON.parse(data.get(key)).gold, 0)
+  assert.equal(reloaded.reset(), true)
+  assert.deepEqual(reloaded.state.game, rules.fresh())
   assert.equal(data.get(backupKey), data.get(key))
+  assert.deepEqual(createGameState(() => storage).state.game, rules.fresh())
+})
+
+test('reset preserves the current adventure and backup when writing the primary save fails', () => {
+  const old = JSON.stringify({ ...rules.fresh(), gold: 15 })
+  const { data, storage } = fixture([[key, old], [backupKey, old]])
+  const session = createGameState(() => storage)
+  const before = session.exportSave()
+  storage.setItem = () => { throw Error('quota') }
+
+  assert.equal(session.reset(), false)
+  assert.equal(session.exportSave(), before)
+  assert.equal(data.get(key), old)
+  assert.equal(data.get(backupKey), old)
+  assert.match(session.state.saveStatus, /Unable to save/)
+})
+
+test('reset still succeeds if the primary save succeeds but backup replacement fails', () => {
+  const old = JSON.stringify({ ...rules.fresh(), gold: 15 })
+  const { data, storage } = fixture([[key, old], [backupKey, old]])
+  const session = createGameState(() => storage)
+  const write = storage.setItem
+  storage.setItem = (key, value) => {
+    if (key === backupKey) throw Error('quota')
+    write(key, value)
+  }
+
+  assert.equal(session.reset(), true)
+  assert.deepEqual(session.state.game, rules.fresh())
+  assert.deepEqual(createGameState(() => storage).state.game, rules.fresh())
+  assert.equal(data.get(backupKey), old)
+  assert.match(session.state.saveStatus, /Reset saved, but the previous backup/)
 })
 
 test('export and import round trip including legacy saves; import preserves previous data', () => {

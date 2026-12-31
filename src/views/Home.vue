@@ -428,11 +428,14 @@ export default {
     reset() {
       if (window.confirm('Reset all adventure progress?')) {
         this.fileMessage = ''
+        if (!gameState.reset()) {
+          this.fileMessage = gameState.state.saveStatus
+          return
+        }
         this.talkingTo = null
         this.tradeMessage = ''
         this.movementStatus = ''
         this.showCompletion = true
-        gameState.reset()
         this.events = []
         this.record('Adventure reset. A new journey begins.')
       }
