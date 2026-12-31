@@ -32,6 +32,11 @@ export const merchantPrices = {
   'eclipse-staff': { sell: 28 }
 }
 
+// Buyable stock and owned sell-only loot are the only relevant shop rows.
+export function merchantListings(game) {
+  return Object.entries(merchantPrices).filter(([id, prices]) => prices.buy || game.inventory[id] > 0)
+}
+
 const merchant = villageNpcs.find(npc => npc.id === 'merchant')
 export const canVisitMerchant = game => canTalkToNpc(game, merchant)
 

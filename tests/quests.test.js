@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { questDefinitions, npcConversation, questStatus, canAcceptQuest, acceptQuest, canDeliverQuest, deliverQuest, canClaimQuest, claimQuest } from '../src/quests.js'
+import { questDefinitions, questJournalGroups, npcConversation, questStatus, canAcceptQuest, acceptQuest, canDeliverQuest, deliverQuest, canClaimQuest, claimQuest } from '../src/quests.js'
 
 const id = 'forest-supplies'
 const elder = { x: 2, y: 2 }
@@ -17,6 +17,26 @@ function accepted() {
   assert.equal(acceptQuest(game, id), true)
   return game
 }
+
+test('journal groups each quest once and keeps newly unlocked or in-progress quests visible', () => {
+  const game = { ...rules.fresh(), position: elder }
+  const ids = entries => entries.map(([id]) => id)
+  let groups = questJournalGroups(game)
+  assert.deepEqual(ids(groups.active), ['forest-supplies', 'wolf-watch', 'beetle-shell'])
+  assert.equal(groups.locked.length, 12)
+  assert.equal(groups.claimed.length, 0)
+  assert.equal(acceptQuest(game, id), true)
+  assert.ok(ids(questJournalGroups(game).active).includes(id))
+  game.quests[id].progress = [1, 1, 1]
+  game.level = 3
+  assert.ok(ids(questJournalGroups(game).active).includes(id), 'Complete quests remain actionable')
+  assert.equal(claimQuest(game, id), true)
+  groups = questJournalGroups(game)
+  assert.deepEqual(ids(groups.claimed), [id])
+  assert.ok(ids(groups.active).includes('cave-champion'))
+  assert.equal(ids(groups.locked).includes('cave-champion'), false)
+  assert.deepEqual([...ids(groups.active), ...ids(groups.locked), ...ids(groups.claimed)].sort(), Object.keys(questDefinitions).sort())
+})
 
 test('quest acceptance requires the giver and cannot be repeated or backdated', () => {
   const game = rules.fresh()

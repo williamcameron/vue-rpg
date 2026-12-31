@@ -49,7 +49,7 @@ export const questDefinitions = {
   },
   [caveQuestId]: {
     title: 'The cave champion', giver: 'elder', rewardGold: 15, requires: caveReady, unlockHint: caveUnlockHint,
-    description: 'Enter Goblin Cave and defeat its chieftain. ' + caveUnlockHint,
+    description: 'Enter Goblin Cave and defeat its chieftain.',
     offer: 'You have proved yourself. Head to the cave at the far end of the forest and defeat the chieftain.',
     objectives: [
       { type: 'kill', target: 'goblin-chieftain', quantity: 1, label: 'Defeat the goblin chieftain' }
@@ -167,6 +167,16 @@ export function questStatus(game, id) {
   if (!state) return questRequirementsMet(game, id) ? 'Available' : 'Locked'
   if (state.claimed) return 'Claimed'
   return isComplete(quest, state) ? 'Complete' : 'In progress'
+}
+
+// Keep actionable quests visible while retaining every locked and claimed quest.
+export function questJournalGroups(game) {
+  const groups = { active: [], locked: [], claimed: [] }
+  for (const entry of Object.entries(questDefinitions)) {
+    const status = questStatus(game, entry[0])
+    groups[status === 'Locked' ? 'locked' : status === 'Claimed' ? 'claimed' : 'active'].push(entry)
+  }
+  return groups
 }
 
 export function canAcceptQuest(game, id) {

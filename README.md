@@ -60,17 +60,28 @@ One-time repository setup: open [Settings → Pages](https://github.com/williamc
 
 ## Release verification
 
-The v1.0 release candidate must pass lint, all unit/integration tests and the Vite production build on the exact PR head before merging. The new-game-to-completion simulation exercises actual movement, combat, inventory, NPC quest actions and storage. Existing recovery tests cover corrupted saves, failed writes, export/import and reset.
+The v1.0 release was published on 31 December 2026 ([PR #144](https://github.com/williamcameron/vue-rpg/pull/144), master commit `9d1c6e6ab99934fca6311dddb72e41684f7e2747`). New releases require passing lint, unit/integration tests and production build on the exact PR head.
 
-Before marking the release verified:
+**v1.0 verification evidence:**
 
-- [ ] Confirm the PR's **Quality checks / quality** job passes on its latest commit without bypassing protection.
-- [ ] Open the preview at a narrow mobile viewport and desktop; verify map sizing, readable captions, usable touch controls and quest/gear actions. Navigate with Tab and arrow/WASD keys, verify visible focus and the final victory heading receives focus; check a screen reader announces action status. Check reduced motion and optional sound.
-- [ ] Reload during battle and after the final win in a real browser and confirm inventory, level, location, claimed quests and completion persist; confirm export/import and recovery warnings.
-- [ ] After merging, verify **Publish GitHub Pages** deployment and open the published game; check Cloudflare hosting if configured. Browser storage differs by origin; retain a backup.
+- [x] [Quality checks](https://github.com/williamcameron/vue-rpg/actions/runs/53025765292) passed on PR #144: install, dependency listing, lint, tests and production build.
+- [x] Full new-game-to-completion integration test: legal movement, all 15 quests, level 10, both bosses, persisted mid-battle and final victory, no duplicate rewards. Recovery, import/export and invalid-save handling also covered by existing tests.
+- [x] [Publish GitHub Pages](https://github.com/williamcameron/vue-rpg/actions/runs/53026310077) passed on the merged commit, including the live HTML check. The owner confirmed the latest deployment works.
+- [x] Live desktop browser smoke at [the published game](https://williamcameron.github.io/vue-rpg/): keyboard movement and directional button, entry into forest, focus transferred to Attack, keyboard attacks, movement blocked during combat, accessible health/status labels, focus returned to movement after victory. Reload during the encounter retained 18/20 player HP and 6/9 enemy HP; after victory a second reload retained 16/20 HP, 3 gold, 5 XP, iron sword and the forest location. Direction buttons measured 44 CSS px high.
+
+**Remaining manual smoke checks** (issue [#116](https://github.com/williamcameron/vue-rpg/issues/116); not claimed as passed):
+
+- [ ] Verify at 320/375/390 CSS px wide and on a touch device: no horizontal page scrolling, map/captions legible, direction buttons and quest/equipment controls usable; locked and claimed quest groups expandable with touch and keyboard.
+- [ ] Verify a screen reader announces status and quest controls, keyboard focus remains logical after accepting/claiming/delivering/selling, reduced-motion and optional sound settings; check final victory panel receives focus and Continue exploring returns focus to the map.
+- [ ] In a disposable browser profile or after exporting a backup, reload after final victory, verify the completion panel, claimed quests and inventory, then exercise UI download/import and corrupt-save recovery. The integration tests already cover these state transitions.
+- [ ] Repeat the relevant smoke after any UI fix deploys; confirm Cloudflare only if configured. Use Save management to transfer backups between origins.
 
 ### Dependency PR review
 
-The legacy Dependabot auto-merge workflow is removed. Review dependency PRs individually and merge only when the current head has passed **Quality checks / quality**, with required reviews and protections satisfied. Do not merge a PR while its checks are failing or pending. On the next eligible Dependabot PR, verify it remains unmerged until checks pass. No secret or repository settings are changed by this PR. The repository owner can review rulesets/branch protection and require the quality check, and remove/revoke the old merge token if it has no other consumers. Do not change these settings or credentials without owner approval.
+The legacy Dependabot auto-merge workflow was removed by [PR #144](https://github.com/williamcameron/vue-rpg/pull/144). Master now contains only `quality.yml` and `pages.yml` under `.github/workflows`; the quality and deployment runs linked above succeeded. No old third-party merge action or custom token reference remains in workflows.
+
+Review dependency PRs individually. Merge only when **Quality checks / quality** succeeded on the exact current head, required reviews/protections are satisfied, and the diff and lockfile were checked. Pending, failed, skipped, stale or missing checks do not count as success. On the next eligible Dependabot PR, record the PR, head SHA, pending/failing check and unmerged status, then verify successful checks before any merge.
+
+**Owner-only follow-up for [#135](https://github.com/williamcameron/vue-rpg/issues/135):** at the v1.0 verification, master reported unprotected and the repository ruleset list was empty; there was no open Dependabot PR to observe. The contributor review policy is not a platform-enforced merge gate. In [repository settings](https://github.com/williamcameron/vue-rpg/settings/branches), the owner should consider requiring pull requests and the `quality` check on master, requiring up-to-date branches and avoiding bypasses. Check existing rule settings before changing them. Review removal/revocation of the legacy token only if no other consumer needs it. Do not change repository rules or credentials without owner approval. Keep #135 open until the eligible dependency PR observation is recorded.
 
 See the [Vite configuration reference](https://vite.dev/config/) for build settings.
