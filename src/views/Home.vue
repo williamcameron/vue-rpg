@@ -77,9 +77,9 @@
             <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
             <template v-if="activeEnemy && game.hp">
               <button class="secondary" @click="act('defend')">Defend</button>
-              <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
               <button class="secondary" @click="act('flee')">Flee</button>
             </template>
+            <button class="secondary" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
             <button v-if="game.location === 'Forest'" class="secondary" :disabled="!canLeave" @click="act('leave')">Return through gate</button>
             <button class="secondary" @click="act('rest')">Return &amp; rest</button>
           </div>
@@ -117,7 +117,7 @@
               <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }}<template v-if="equipmentSlots.some(slot => game.equipment[slot] === item)"> · Equipped</template> · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
             </li>
           </ul>
-          <p class="muted">Healing potions can be earned in battle and used during combat when injured.</p>
+          <p class="muted">Use healing potions when injured, in or out of combat. During combat the enemy strikes back.</p>
         </section>
       </aside>
     </div>

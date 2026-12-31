@@ -287,3 +287,18 @@ test('equipment changes save once, preserve inventory and reject blocked changes
   assert.equal(reloaded.equip('weapon', null), 'Unequipped weapon.')
   assert.equal(createGameState(() => storage).state.game.equipment.weapon, null)
 })
+
+test('noncombat potion saves health and quantity together, never uses a missing potion on reload', () => {
+  const start = { ...rules.fresh(), location: 'Forest', position: { x: 1, y: 0 }, hp: 15 }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.act('potion'), 'You used a healing potion and recovered 5 health.')
+  assert.deepEqual(writes, [backupKey, key])
+  const expected = { ...start, hp: 20, inventory: { ...start.inventory, 'healing-potion': 0 } }
+  assert.deepEqual(JSON.parse(data.get(key)), expected)
+  const reloaded = createGameState(() => storage)
+  assert.deepEqual(reloaded.state.game, expected)
+  assert.equal(reloaded.act('potion'), null)
+  reloaded.act('explore') // not an encounter tile
+  assert.equal(writes.length, 2)
+})

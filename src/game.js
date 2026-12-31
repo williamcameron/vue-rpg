@@ -130,11 +130,15 @@ export default {
     if (!s.hp) this.rest(s)
   },
   canUsePotion(s) {
-    return !!combatEnemy(s) && s.hp < maxHp(s.level) && s.inventory['healing-potion'] > 0
+    const quantity = s.inventory['healing-potion']
+    return s.hp > 0 && s.hp < maxHp(s.level) && (!s.enemy || !!combatEnemy(s)) &&
+      Number.isSafeInteger(quantity) && quantity > 0
   },
   potion(s) {
     if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
-    s.hp = Math.max(0, Math.min(maxHp(s.level), s.hp + 8) - retaliation(s, enemyById(s.enemyId)))
+    const enemy = combatEnemy(s)
+    s.hp = Math.min(maxHp(s.level), s.hp + itemDefinitions['healing-potion'].heal)
+    if (enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
     if (!s.hp) this.rest(s)
   },
   flee(s) {

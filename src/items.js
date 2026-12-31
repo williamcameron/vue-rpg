@@ -1,6 +1,6 @@
 export const itemDefinitions = {
   'wooden-sword': { name: 'Wooden sword', type: 'Weapon', attack: 1, description: 'Your trusty starter blade. +1 attack.' },
-  'healing-potion': { name: 'Healing potion', type: 'Consumable', description: 'Restores up to 8 health during combat before retaliation.' },
+  'healing-potion': { name: 'Healing potion', type: 'Consumable', heal: 8, description: 'Restores up to 8 health anywhere. In combat, the enemy strikes back.' },
   'iron-sword': { name: 'Iron sword', type: 'Weapon', attack: 2, description: 'A sturdy forged blade. +2 attack.' },
   'oak-staff': { name: 'Oak staff', type: 'Weapon', attack: 1, description: 'A carved wooden staff. +1 attack.' },
   'leather-armour': { name: 'Leather armour', type: 'Armour', defence: 1, description: 'Lightweight protective clothing. +1 defence.' },

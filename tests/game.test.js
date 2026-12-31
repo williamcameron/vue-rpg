@@ -365,3 +365,31 @@ test('material loot stacks across victories and survives save reloads', () => {
   s.inventory['moss-gel'] = -1
   assert.equal(rules.decode(JSON.stringify(s)), null)
 })
+
+test('potions heal outside combat without moving the player or creating rewards', () => {
+  for (const location of ['Village', 'Forest']) {
+    const s = { ...rules.fresh(), location, position: { x: 1, y: 0 }, hp: 10, gold: 7, xp: 20, level: 2 }
+    s.inventory['healing-potion'] = 2
+    const before = structuredClone(s)
+    assert.equal(rules.canUsePotion(s), true)
+    rules.potion(s)
+    assert.deepEqual(s, { ...before, hp: 18, inventory: { ...before.inventory, 'healing-potion': 1 } })
+    assert.equal(describeAction('potion', before, s), 'You used a healing potion and recovered 8 health.')
+    const injured = structuredClone(s)
+    rules.potion(s)
+    assert.deepEqual(s, { ...injured, hp: 22, inventory: { ...injured.inventory, 'healing-potion': 0 } })
+    assert.equal(describeAction('potion', injured, s), 'You used a healing potion and recovered 4 health.')
+  }
+})
+
+test('blocked potion attempts leave health, quantities and other state unchanged', () => {
+  for (const [hp, quantity] of [[20, 1], [0, 1], [10, 0], [10, -1], [10, 1.5], [10, '1'], [10, Number.MAX_SAFE_INTEGER + 1]]) {
+    const s = { ...rules.fresh(), hp }
+    s.inventory['healing-potion'] = quantity
+    const prev = structuredClone(s)
+    assert.equal(rules.canUsePotion(s), false)
+    rules.potion(s)
+    assert.deepEqual(s, prev)
+    assert.equal(describeAction('potion', prev, s), null)
+  }
+})

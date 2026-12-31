@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Allow healing potions in the village and forest outside combat, retain combat retaliation, and validate health and stack bounds with accurate recovery messages (roadmap [#100](https://github.com/williamcameron/vue-rpg/issues/100)).
+
 - Add four persistent equipment slots, attack and defence bonuses, and an obtainable iron sword upgrade, with ownership and compatibility validation (roadmap [#99](https://github.com/williamcameron/vue-rpg/issues/99)).
 
 - Define ten items, stack and validate loot quantities, collect forest materials and display item details without changing the save version (roadmap [#98](https://github.com/williamcameron/vue-rpg/issues/98)).
