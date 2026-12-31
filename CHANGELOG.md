@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Give nearby villagers contextual quest dialogue and choices for accepting quests, delivering items and claiming rewards. Expand the journal to three starter quests with Wolf watch and A sturdy shell, keeping existing Forest supplies saves compatible (roadmap [#104](https://github.com/williamcameron/vue-rpg/issues/104), [#105](https://github.com/williamcameron/vue-rpg/issues/105)).
+
 - Add persistent quest acceptance, kill/collection/delivery objectives, completion and one-time reward claims, with a Forest supplies demonstration in the quest journal (roadmap [#103](https://github.com/williamcameron/vue-rpg/issues/103)).
 
 - Add village inn healing for 3 gold without moving the player, retaining free gate recovery and validating location, health and funds (roadmap [#102](https://github.com/williamcameron/vue-rpg/issues/102)).
