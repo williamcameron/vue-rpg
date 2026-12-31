@@ -174,3 +174,42 @@ test('non-goblin encounters persist without duplicating or restoring enemy healt
   restored.act('attack')
   assert.equal(restored.state.game.enemy, 6)
 })
+
+test('victory persists rewards and cleared encounter together and never pays again on reload', () => {
+  const { writes, storage } = fixture([])
+  const session = createGameState(() => storage)
+  session.act('explore')
+  session.act('attack'); session.act('attack')
+  const finishing = createGameState(() => storage)
+  assert.equal(finishing.act('attack'), 'Goblin defeated! +3 gold, +5 XP.')
+  const restored = createGameState(() => storage)
+  assert.equal(restored.state.game.enemy, 0)
+  assert.equal(restored.state.game.enemyId, null)
+  assert.equal(restored.state.game.gold, 3)
+  assert.equal(restored.state.game.xp, 5)
+  const previous = writes.length
+  assert.equal(restored.act('attack'), null)
+  assert.equal(restored.act('defend'), null)
+  assert.equal(writes.length, previous)
+  assert.equal(restored.state.game.gold, 3)
+  assert.equal(restored.state.game.xp, 5)
+  restored.act('explore')
+  restored.act('attack'); restored.act('attack'); restored.act('attack')
+  assert.equal(restored.state.game.gold, 6)
+  assert.equal(restored.state.game.xp, 10)
+})
+
+test('defeat persists village recovery without rewarding the encounter', () => {
+  const start = { ...rules.fresh(), hp: 1, gold: 12, xp: 20,
+    position: { x: 5, y: 2 }, location: 'Forest', enemy: 9, enemyId: 'wild-wolf' }
+  start.inventory['healing-potion'] = 0
+  for (const action of ['attack', 'defend']) {
+    const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+    const session = createGameState(() => storage)
+    assert.match(session.act(action), /defeated and recovered in Oakwood Village/)
+    assert.deepEqual(writes, [backupKey, key])
+    const expected = { ...start, hp: 20, position: { x: 0, y: 0 }, location: 'Village', enemy: 0, enemyId: null }
+    assert.deepEqual(JSON.parse(data.get(key)), expected)
+    assert.deepEqual(createGameState(() => storage).state.game, expected)
+  }
+})

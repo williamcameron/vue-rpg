@@ -35,6 +35,8 @@ export default {
       for (const item of Object.keys(game.inventory)) {
         if (nonNegativeInteger(s.inventory?.[item])) game.inventory[item] = s.inventory[item]
       }
+      // Defeated saves from earlier releases recover without changing earned rewards.
+      if (!game.hp) this.rest(game)
       return { game, migrated: s.version === 1 }
     } catch (_) { return null }
   },
@@ -85,11 +87,13 @@ export default {
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + 3)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + 5)
     }
+    if (!s.hp) this.rest(s)
   },
   defend(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
     s.hp = Math.max(0, s.hp - Math.ceil(enemy.damage / 2))
+    if (!s.hp) this.rest(s)
   },
   canUsePotion(s) {
     return !!combatEnemy(s) && s.hp < maxHp && s.inventory['healing-potion'] > 0
@@ -98,6 +102,7 @@ export default {
     if (!this.canUsePotion(s)) return
     s.inventory['healing-potion']--
     s.hp = Math.max(0, Math.min(maxHp, s.hp + 8) - enemyById(s.enemyId).damage)
+    if (!s.hp) this.rest(s)
   },
   flee(s) {
     if (!combatEnemy(s)) return
