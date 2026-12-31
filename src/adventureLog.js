@@ -1,5 +1,6 @@
 import { enemyById, enraged } from './enemies.js'
 import { itemDefinitions } from './items.js'
+import { intentFor } from './tactics.js'
 import { regionNames } from './villageMap.js'
 
 export function describeAction(action, before, after) {
@@ -21,14 +22,16 @@ export function describeAction(action, before, after) {
     }
     const enemy = enemyById(before.enemyId)
     const rage = !enraged(enemy, before.enemy) && enraged(enemy, after.enemy) ? ' ' + enemy.name + ' is enraged!' : ''
-    return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.${rage}`
+    const intent = intentFor(before)
+    const detail = intent === 'recover' ? ' The enemy was recovering.' : intent === 'guard' ? ' The enemy guarded.' : intent === 'heavy' ? ' The enemy landed its heavy attack.' : ''
+    return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.${rage}${detail}`
   }
-  if (action === 'defend' && after.hp < before.hp) {
-    return `You defended and took ${before.hp - after.hp} damage.`
+  if (action === 'defend' && before.enemy && (after.hp < before.hp || intentFor(before) === 'recover')) {
+    return `You defended and took ${before.hp - after.hp} damage.${after.tactics?.counter ? ' Counter ready: +2 damage on your next Attack.' : ''}`
   }
   if (action === 'potion' && after.inventory['healing-potion'] < before.inventory['healing-potion']) {
     return before.enemy
-      ? `You used a healing potion. After the enemy strike, you have ${after.hp} health.`
+      ? intentFor(before) === 'recover' ? `You used a healing potion while the enemy recovered. You have ${after.hp} health.` : `You used a healing potion. After the enemy strike, you have ${after.hp} health.`
       : `You used a healing potion and recovered ${after.hp - before.hp} health.`
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'

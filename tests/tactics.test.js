@@ -1,0 +1,77 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import rules, { combatPreview } from '../src/game.js'
+import { createGameState } from '../src/gameState.js'
+import { intentFor } from '../src/tactics.js'
+
+const wolf = () => ({ ...rules.fresh(), location: 'Forest', position: { x: 5, y: 2 } })
+test('wolf wind-up rewards timed defence, and preview predicts both options', () => {
+  const blind = wolf(), tactical = wolf()
+  for (const game of [blind, tactical]) {
+    rules.explore(game); assert.equal(intentFor(game), 'strike')
+    rules.attack(game); assert.equal(intentFor(game), 'heavy')
+    assert.equal(combatPreview(game).damage, 5)
+    assert.equal(combatPreview(game).defend, 1)
+  }
+  rules.attack(blind); rules.attack(blind)
+  rules.defend(tactical)
+  assert.equal(intentFor(tactical), 'recover')
+  assert.equal(combatPreview(tactical).attack, 6)
+  assert.equal(combatPreview(tactical).damage, 0)
+  rules.attack(tactical)
+  assert.equal(tactical.enemy, 0)
+  assert.equal(tactical.hp, 16)
+  assert.equal(blind.hp, 12)
+  assert.equal(tactical.gold, blind.gold)
+  assert.equal(tactical.xp, blind.xp)
+  assert.equal(Object.hasOwn(tactical, 'tactics'), false)
+})
+test('beetle guards then recovers; goblin guard uses four phases; early goblin remains unchanged', () => {
+  const beetle = { ...rules.fresh(), location: 'Forest', position: { x: 7, y: 5 } }
+  rules.explore(beetle); rules.attack(beetle)
+  assert.equal(intentFor(beetle), 'guard'); assert.equal(combatPreview(beetle).attack, 2)
+  rules.attack(beetle)
+  assert.equal(intentFor(beetle), 'recover'); assert.equal(combatPreview(beetle).attack, 4)
+  const hp = beetle.hp
+  rules.defend(beetle)
+  assert.equal(beetle.hp, hp); assert.equal(intentFor(beetle), 'strike')
+  const guard = { ...rules.fresh(), location: 'Cave', enemy: 18, enemyId: 'goblin-guard' }
+  rules.defend(guard); assert.equal(intentFor(guard), 'guard')
+  rules.defend(guard); assert.equal(intentFor(guard), 'heavy')
+  rules.defend(guard); assert.equal(intentFor(guard), 'recover')
+  rules.defend(guard); assert.equal(intentFor(guard), 'strike')
+  const original = rules.fresh()
+  rules.explore(original); rules.attack(original)
+  assert.equal(original.hp, 18)
+  assert.equal(intentFor(original), null)
+  assert.equal(Object.hasOwn(original, 'tactics'), false)
+})
+test('persisted intention and counter resume exactly and clear after potion, flee or rest', () => {
+  const start = wolf()
+  const key = 'vue-rpg-save', data = new Map([[key, JSON.stringify(start)]])
+  const storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }
+  const session = createGameState(() => storage)
+  session.act('explore'); session.act('attack'); session.act('defend')
+  const reloaded = createGameState(() => storage)
+  assert.deepEqual(reloaded.state.game.tactics, { phase: 2, counter: true })
+  assert.deepEqual(combatPreview(reloaded.state.game), combatPreview(session.state.game))
+  const save = reloaded.exportSave()
+  assert.equal(reloaded.importSave(save, () => true), true)
+  assert.equal(combatPreview(reloaded.state.game).attack, 6)
+  assert.match(reloaded.act('potion'), /healing potion/)
+  assert.equal(reloaded.state.game.tactics.counter, false)
+  assert.equal(intentFor(reloaded.state.game), 'strike')
+  reloaded.act('flee')
+  assert.equal(Object.hasOwn(reloaded.state.game, 'tactics'), false)
+  reloaded.act('explore'); reloaded.act('attack'); reloaded.act('rest')
+  assert.equal(Object.hasOwn(reloaded.state.game, 'tactics'), false)
+})
+test('old active saves choose the initial intent and malformed tactics are rejected', () => {
+  const game = wolf()
+  rules.explore(game)
+  assert.equal(intentFor(rules.decode(JSON.stringify(game)).game), 'strike')
+  for (const tactics of [{ phase: 999, counter: false }, { phase: 1, counter: true }, { phase: 0, counter: 1 }, null]) {
+    assert.equal(rules.decode(JSON.stringify({ ...game, tactics })), null)
+  }
+  assert.equal(rules.decode(JSON.stringify({ ...rules.fresh(), tactics: { phase: 0, counter: false } })), null)
+})

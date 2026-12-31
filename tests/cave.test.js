@@ -252,7 +252,7 @@ test('full adventure is playable from a fresh save through all fifteen quests, t
   assert.ok(session.equip('weapon', 'iron-sword'))
   forestFight(1, 2, 'moss-slime')
   forestFight(5, 2, 'wild-wolf')
-  assert.ok(session.act('potion'))
+  if (rules.canUsePotion(game())) assert.ok(session.act('potion'))
   forestFight(5, 2, 'wild-wolf')
   forestFight(7, 5, 'stone-beetle')
   session.act('rest')

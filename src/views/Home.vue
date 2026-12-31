@@ -46,13 +46,13 @@
 
     <div class="dashboard">
       <div class="world-column">
-        <section class="world" aria-labelledby="location-heading">
+        <section class="world" :class="{ battling: activeEnemy }" aria-labelledby="location-heading">
           <div ref="movement" class="movement-area" tabindex="0"
                :aria-label="regionNames[game.location] + ' movement'" role="region" aria-describedby="movement-help" @keydown="handleMovementKey">
             <p v-if="guidance" class="map-objective">★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span></p>
             <VillageMap :objective="guidance?.marker" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
             <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
-            <div class="movement-controls" role="group" aria-label="Move around region">
+            <div v-if="!activeEnemy" class="movement-controls" role="group" aria-label="Move around region">
               <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
                       class="secondary" :disabled="!game.hp || !!game.enemy" :aria-label="'Move ' + direction" @click="move(direction)">
                 {{ direction }}
@@ -69,6 +69,11 @@
             <div v-if="activeEnemy && game.hp" class="enemy-health">
               <span :key="combatAnimationKey" class="enemy-sprite" :class="{ 'combat-pulse': preferences.motion && combatAnimationKey > 0 }"><PixelSprite :name="activeEnemy.id" /></span>
               <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
+            </div>
+            <div v-if="combatIntent" class="intent-preview" role="status">
+              <strong>{{ combatIntent.label }}</strong>
+              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: enemy deals {{ combatIntent.potion }}</p>
+              <p v-if="combatIntent.counter">Counter ready: +2 damage on your next Attack; another action loses the bonus.</p>
             </div>
             <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
             <p v-if="activeEnemy && game.hp" class="muted">
@@ -151,6 +156,29 @@
       </div>
 
       <aside class="side-panel">
+        <section v-if="expeditionAvailable" class="kit expedition-board" aria-labelledby="expedition-heading">
+          <h2 id="expedition-heading" ref="expeditionHeading" tabindex="-1">Expedition board</h2>
+          <p class="muted">Optional repeatable challenges. Defeat or leaving an active battle ends every run; ordinary loot is retained. Rewards are claimed separately.</p>
+          <div v-if="expedition" class="next-step" role="status">
+            <strong>{{ expedition.name }} · {{ expedition.status }}</strong>
+            <ul class="region-list"><li v-for="objective in expedition.objectives" :key="objective.name">{{ objective.name }} · {{ objective.progress }}/{{ objective.count }}</li></ul>
+            <p>{{ expedition.turns }}<template v-if="expeditionTemplates[expedition.id].turnLimit"> / {{ expeditionTemplates[expedition.id].turnLimit }}</template> combat turns · {{ expedition.reward }} gold reward</p>
+            <p v-if="expedition.reason">{{ expedition.reason }}</p>
+          </div>
+          <div class="actions" v-if="expedition && ['active', 'complete'].includes(expedition.status)">
+            <button v-if="expedition.status === 'complete'" :disabled="!!game.enemy || game.gold > Number.MAX_SAFE_INTEGER - expedition.reward" @click="expeditionAction('claim')">Claim {{ expedition.reward }} gold</button>
+            <button class="secondary" :disabled="!!game.enemy" @click="expeditionAction('abandon')">Abandon run</button>
+          </div>
+          <details class="quest-group" :open="!expedition || !['active', 'complete'].includes(expedition.status)">
+            <summary>Choose a challenge &amp; view records</summary>
+            <article v-for="(template, id) in expeditionTemplates" :key="id" class="quest">
+              <h3>{{ template.name }}</h3>
+              <p class="muted">{{ template.description }} Reward: {{ template.reward }} gold.</p>
+              <p v-if="game.expeditions?.records[id]">Completed {{ game.expeditions.records[id].completions }} times · Best: {{ game.expeditions.records[id].bestTurns }} turns</p>
+              <button class="secondary" :disabled="!!game.enemy || ['active', 'complete'].includes(expedition?.status)" @click="expeditionAction('start', id)">Start {{ template.name }}</button>
+            </article>
+          </details>
+        </section>
         <section class="kit guide" aria-label="Journey guide">
           <div class="world-heading"><h2>Journey guide</h2><button class="secondary" @click="toggleGuide">{{ preferences.hideGuide ? 'Show' : 'Hide' }}</button></div>
           <template v-if="!preferences.hideGuide">
@@ -273,12 +301,13 @@
 
 <script>
 import { gameState } from '../gameState.js'
-import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost } from '../game.js'
+import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview } from '../game.js'
 import { enemyById, enraged, guarded } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
 import { questGuidance, worldRegions } from '../guidance.js'
+import { expeditionUnlocked, expeditionTemplates, expeditionDetails } from '../expeditions.js'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
 import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection } from '../villageMap.js'
@@ -290,10 +319,12 @@ export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
+    return { expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
   },
   computed: {
     game() { return this.session.game },
+    expeditionAvailable() { return expeditionUnlocked(this.game) },
+    expedition() { return expeditionDetails(this.game) },
     nearbyVillagers() { return this.villagers.filter(npc => this.canTalk(npc)) },
     guidance() { return this.preferences.hideGuide ? null : questGuidance(this.game, this.trackedQuest) },
     trackedQuest() { return this.questGroups.active.some(([id]) => id === this.preferences.trackedQuest) ? this.preferences.trackedQuest : '' },
@@ -304,6 +335,7 @@ export default {
     levelStartXp() { return xpThreshold(this.game.level) },
     nextLevelXp() { return this.game.level < levelCap ? xpThreshold(this.game.level + 1) : null },
     saveStatus() { return this.session.saveStatus },
+    combatIntent() { return combatPreview(this.game) },
     activeEnemy() { return this.game.enemy ? enemyById(this.game.enemyId) : null },
     availableEnemy() { return rules.encounterAt(this.game) },
     caveUnlocked() { return caveUnlocked(this.game) },
@@ -339,6 +371,12 @@ export default {
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    expeditionAction(action, id) {
+      if (action === 'abandon' && !window.confirm('Abandon this run and forfeit its expedition reward?')) return
+      const message = gameState.expeditionAction(action, id)
+      this.record(message ?? this.saveStatus)
+      if (message) this.$nextTick(() => this.$refs.expeditionHeading?.focus())
+    },
     toggleGuide() { this.preferences.hideGuide = !this.preferences.hideGuide; this.persistPreferences() },
     trackQuest(id) { this.preferences.trackedQuest = id; this.persistPreferences() },
     questStatus(id) { return questStatus(this.game, id) },
@@ -681,4 +719,7 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .actions { display: flex; }
   .actions button { flex: 1 1 auto; }
 }
+.battling :deep(.tile-grid) { max-width: 390px; }
+.intent-preview { padding: 10px 12px; margin-bottom: 10px; border-left: 3px solid #e9d39d; background: #2c352b; color: #f6e6b7; font-size: .85rem; }
+.intent-preview p { margin: 3px 0; }
 </style>

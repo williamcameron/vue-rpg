@@ -10,6 +10,12 @@ The map-first adventure places core controls close to the HUD and playfield. Ope
 
 Bram's workshop offers three optional accessory recipes (Thorn band, Shell ward and Trail charm) using existing forest materials and gold. Compare their attack and defence against the equipped accessory before crafting. Materials needed for an active quest delivery trigger a confirmation. The original campaign remains unchanged; the catalogue now contains 33 items.
 
+### Tactical fights and expeditions
+
+Wild wolves alternate normal, heavy and recovery turns; stone beetles guard and recover, and goblin guards combine both patterns. Read the next intention and the damage previews. Defending a heavy attack reduces damage and earns +2 attack for the following turn; recovery offers an additional +1 attack and no retaliation.
+
+Claim the final regent quest reward to unlock the Expedition board. Choose Highland hunt (two frost wolves and a crag troll), Citadel purity (one each of hound, rune knight and void mage without potions), or Citadel gauntlet (the same three enemies in 18 combat turns or fewer, with no rest or inn healing). Every run ends on defeat or leaving an active battle. Expedition rewards are claimed separately and records persist locally. Choose a new run to retry.
+
 ## Project setup
 
 ```sh

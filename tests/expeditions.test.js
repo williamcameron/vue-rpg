@@ -1,0 +1,151 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import rules, { maxHp, xpThreshold } from '../src/game.js'
+import { createGameState } from '../src/gameState.js'
+import { expeditionTemplates, startExpedition, claimExpedition, abandonExpedition, expeditionUnlocked } from '../src/expeditions.js'
+import { regionEncounters } from '../src/enemies.js'
+
+const champion = () => {
+  const game = { ...rules.fresh(), level: 10, xp: xpThreshold(10), hp: maxHp(10), gold: 150, quests: {
+    'forest-supplies': { progress: [1, 1, 1], claimed: true }, 'cave-champion': { progress: [1], claimed: true },
+    'highland-patrol': { progress: [2, 1], claimed: true }, 'ironpeak-ore': { progress: [2, 2], claimed: true },
+    'citadel-regent': { progress: [1], claimed: true }
+  } }
+  for (const [slot, id] of Object.entries({ weapon: 'eclipse-staff', armour: 'citadel-mail', shield: 'rune-shield', accessory: 'regent-seal' })) {
+    game.inventory[id] = 1; game.equipment[slot] = id
+  }
+  return game
+}
+const fixture = game => {
+  const key = 'vue-rpg-save', data = new Map([[key, JSON.stringify(game)]])
+  const storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }
+  return { storage, data, create: () => createGameState(() => storage) }
+}
+const place = (game, id) => {
+  const [region, sites] = Object.entries(regionEncounters).find(([, sites]) => sites.some(site => site.enemyId === id))
+  const { x, y } = sites.find(site => site.enemyId === id)
+  game.location = region; game.position = { x, y }
+}
+const fight = (game, id) => {
+  place(game, id)
+  rules.explore(game)
+  assert.equal(game.enemyId, id)
+  let turns = 0
+  while (game.enemy && turns++ < 30) rules.attack(game)
+  assert.equal(game.enemy, 0)
+  assert.notEqual(game.location, 'Village')
+}
+test('expeditions unlock only after claiming the regent and each template can complete normally', () => {
+  const locked = rules.fresh()
+  assert.equal(expeditionUnlocked(locked), false)
+  assert.equal(startExpedition(locked, 'hunt'), false)
+  const unclaimed = champion(); unclaimed.quests['citadel-regent'].claimed = false
+  assert.equal(startExpedition(unclaimed, 'hunt'), false)
+  for (const [id, template] of Object.entries(expeditionTemplates)) {
+    const game = champion()
+    assert.equal(startExpedition(game, id), true)
+    assert.equal(startExpedition(game, id), false)
+    assert.equal(claimExpedition(game), false)
+    for (const [enemy, count] of Object.entries(template.targets)) {
+      for (let n = 0; n < count; n++) fight(game, enemy)
+    }
+    assert.equal(game.expeditions.run.status, 'complete')
+    const before = game.gold
+    assert.equal(claimExpedition(game), true)
+    assert.equal(game.gold, before + template.reward)
+    assert.equal(claimExpedition(game), false)
+    assert.equal(game.expeditions.records[id].completions, 1)
+    assert.equal(game.expeditions.records[id].bestTurns, game.expeditions.run.turns)
+    const decoded = rules.decode(JSON.stringify(game))
+    assert.ok(decoded)
+    assert.equal(claimExpedition(decoded.game), false)
+    assert.equal(startExpedition(decoded.game, id), true)
+    assert.equal(decoded.game.expeditions.run.turns, 0)
+    assert.ok(Object.values(decoded.game.expeditions.run.progress).every(n => n === 0))
+    const originalBest = decoded.game.expeditions.records[id].bestTurns
+    // A second legal run increments the record but cannot worsen the best result.
+    rules.rest(decoded.game)
+    if (id === 'gauntlet') {
+      // Rest is forbidden; restart after this deliberate failure.
+      assert.equal(startExpedition(decoded.game, id), true)
+    }
+    for (const [enemy, count] of Object.entries(template.targets)) for (let n = 0; n < count; n++) fight(decoded.game, enemy)
+    assert.equal(claimExpedition(decoded.game), true)
+    assert.equal(decoded.game.expeditions.records[id].completions, 2)
+    assert.ok(decoded.game.expeditions.records[id].bestTurns <= originalBest)
+  }
+})
+test('actual actions enforce potion, flee, defeat, rest and turn limits without changing campaign flags', () => {
+  const game = champion()
+  const quests = structuredClone(game.quests)
+  startExpedition(game, 'purity')
+  // Invalid full-health potion attempt is not a violation.
+  rules.potion(game); assert.equal(game.expeditions.run.status, 'active')
+  game.hp -= 4; rules.potion(game)
+  assert.equal(game.expeditions.run.reason, 'Used a potion.')
+  startExpedition(game, 'hunt'); place(game, 'frost-wolf'); rules.explore(game); rules.flee(game)
+  assert.equal(game.expeditions.run.reason, 'Fled an encounter.')
+  startExpedition(game, 'hunt'); place(game, 'frost-wolf'); rules.explore(game); rules.rest(game)
+  assert.equal(game.expeditions.run.reason, 'Fled an encounter.')
+  startExpedition(game, 'hunt'); place(game, 'crag-troll'); rules.explore(game); game.hp = 1; rules.attack(game)
+  assert.equal(game.expeditions.run.reason, 'Defeated in combat.')
+  assert.equal(game.location, 'Village')
+  startExpedition(game, 'gauntlet'); rules.rest(game)
+  assert.equal(game.expeditions.run.reason, 'Rested or used the inn.')
+  startExpedition(game, 'gauntlet'); game.position = { x: 5, y: 2 }; game.hp -= 1; rules.healAtInn(game)
+  assert.equal(game.expeditions.run.reason, 'Rested or used the inn.')
+  startExpedition(game, 'gauntlet')
+  place(game, 'citadel-hound'); rules.explore(game)
+  // Give the player survival resources to exercise the turn limit instead of defeat.
+  game.expeditions.run.turns = 18
+  rules.defend(game)
+  assert.equal(game.expeditions.run.reason, 'Exceeded the turn limit.')
+  assert.deepEqual(game.quests, quests)
+  assert.ok(rules.decode(JSON.stringify(game)))
+  rules.flee(game)
+  startExpedition(game, 'hunt')
+  assert.equal(abandonExpedition(game), true)
+  assert.equal(claimExpedition(game), false)
+  assert.equal(startExpedition(game, 'hunt'), true)
+})
+test('expedition progress and records persist; a completed import cannot claim twice', () => {
+  const game = champion(); startExpedition(game, 'hunt')
+  fight(game, 'frost-wolf')
+  const { create } = fixture(game)
+  const session = create()
+  assert.equal(session.state.game.expeditions.run.progress['frost-wolf'], 1)
+  const before = session.exportSave()
+  assert.equal(session.expeditionAction('start', 'purity'), null)
+  assert.equal(session.exportSave(), before)
+  const next = rules.decode(before).game
+  fight(next, 'frost-wolf'); fight(next, 'crag-troll')
+  assert.equal(session.importSave(JSON.stringify(next), () => true), true)
+  const gold = session.state.game.gold
+  assert.match(session.expeditionAction('claim'), /45 gold/)
+  assert.equal(session.state.game.gold, gold + 45)
+  const claimed = session.exportSave()
+  assert.equal(create().expeditionAction('claim'), null)
+  assert.equal(session.importSave(claimed, () => true), true)
+  assert.equal(session.expeditionAction('claim'), null)
+  assert.equal(session.state.game.gold, gold + 45)
+  assert.match(session.expeditionAction('start', 'hunt'), /started/)
+  assert.equal(session.state.game.expeditions.records.hunt.completions, 1)
+})
+test('malformed expedition saves and overflowing claims are rejected; save failure is atomic', () => {
+  const game = champion(); startExpedition(game, 'hunt')
+  const bad = structuredClone(game); bad.expeditions.run.progress['frost-wolf'] = 3
+  assert.equal(rules.decode(JSON.stringify(bad)), null)
+  const invalid = structuredClone(game); invalid.expeditions.run.status = 'complete'
+  assert.equal(rules.decode(JSON.stringify(invalid)), null)
+  const premature = structuredClone(game); premature.quests['citadel-regent'].claimed = false
+  assert.equal(rules.decode(JSON.stringify(premature)), null)
+  fight(game, 'frost-wolf'); fight(game, 'frost-wolf'); fight(game, 'crag-troll')
+  game.gold = Number.MAX_SAFE_INTEGER
+  assert.equal(claimExpedition(game), false)
+  game.gold = 30
+  const storage = { getItem: key => key === 'vue-rpg-save' ? JSON.stringify(game) : null, setItem: () => { throw Error('quota') } }
+  const session = createGameState(() => storage)
+  const before = session.exportSave()
+  assert.equal(session.expeditionAction('claim'), null)
+  assert.equal(session.exportSave(), before)
+})
