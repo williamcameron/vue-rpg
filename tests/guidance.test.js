@@ -1,7 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { questGuidance, worldRegions } from '../src/guidance.js'
+import { questGuidance, worldRegions, objectiveRoute } from '../src/guidance.js'
+
+import { acceptQuest, deliverQuest, claimQuest, questStatus } from '../src/quests.js'
 
 test('guide follows forest supplies from acceptance through kill, collection, delivery and claim', () => {
   const game = rules.fresh()
@@ -51,4 +53,59 @@ test('tracked quest and guide visibility persist as optional preferences', async
   const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
   savePreferences({ sound: false, motion: true, trackedQuest: 'wolf-watch', hideGuide: true }, () => storage)
   assert.deepEqual(readPreferences(() => storage), { sound: false, motion: true, trackedQuest: 'wolf-watch', hideGuide: true })
+})
+
+test('a new player can follow only the suggested moves to accept, fight, deliver and claim', () => {
+  let game = rules.fresh()
+  const follow = () => {
+    for (let i = 0; i < 54; i++) {
+      const guide = questGuidance(game)
+      const before = JSON.stringify(game)
+      const route = objectiveRoute(game, guide)
+      assert.equal(JSON.stringify(game), before, 'guidance is read-only')
+      assert.ok(route, 'there must be a walkable route')
+      if (!route.direction) return route.text
+      assert.equal(rules.move(game, route.direction), true, 'suggested move obeys collision')
+    }
+    assert.fail('route did not terminate')
+  }
+  const fight = () => {
+    rules.explore(game)
+    assert.ok(game.enemy)
+    assert.equal(objectiveRoute(game, questGuidance(game)), null)
+    for (let i = 0; game.enemy && i < 20; i++) rules.attack(game)
+    assert.equal(game.enemy, 0)
+    assert.equal(game.location, 'Forest')
+  }
+  assert.equal(follow(), 'Talk to Elder Mira')
+  assert.ok(acceptQuest(game, 'forest-supplies'))
+  assert.match(follow(), /At the objective/)
+  fight()
+  assert.match(follow(), /At the objective/)
+  fight()
+  game = rules.load(JSON.stringify(game))
+  assert.match(follow(), /At the objective/)
+  rules.leave(game)
+  assert.equal(follow(), 'Talk to Merchant Bram')
+  assert.ok(deliverQuest(game, 'forest-supplies', 2))
+  assert.equal(follow(), 'Talk to Elder Mira')
+  assert.ok(claimQuest(game, 'forest-supplies'))
+  assert.equal(questStatus(game, 'forest-supplies'), 'Claimed')
+  assert.equal(objectiveRoute(game, questGuidance(game)), null)
+})
+
+test('route suggestions follow real terrain and refuse unrelated, unavailable or locked destinations', () => {
+  const game = rules.fresh()
+  game.location = 'Cave'
+  const marker = { region: 'Cave', x: 7, y: 5 }
+  assert.equal(objectiveRoute(game, { marker }).direction, 'right')
+  assert.equal(objectiveRoute(game, { marker: { ...marker, region: 'Forest' } }), null)
+  assert.equal(objectiveRoute(game, { marker: { ...marker, x: 8, y: 0 } }), null)
+  game.position = { x: 6, y: 5 }
+  assert.equal(objectiveRoute(game, { marker: { region: 'Cave', ...game.position }, gateLocked: true }).text, 'Gate locked — meet the requirements first.')
+  game.hp = 0
+  assert.equal(objectiveRoute(game, { marker }), null)
+  game.hp = 20
+  game.enemy = 4
+  assert.equal(objectiveRoute(game, { marker }), null)
 })

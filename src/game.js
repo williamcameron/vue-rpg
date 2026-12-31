@@ -1,4 +1,4 @@
-import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance, atIronpeakEntrance, ironpeakEntrance, atCitadelEntrance, citadelEntrance } from './villageMap.js'
+import { movementOffsets, regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance, atIronpeakEntrance, ironpeakEntrance, atCitadelEntrance, citadelEntrance } from './villageMap.js'
 import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged, guarded } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet, citadelUnlocked, finalBossDefeated } from './quests.js'
@@ -121,9 +121,8 @@ export default {
   },
   move(s, direction) {
     if (!s.hp || s.enemy) return false
-    const offsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
-    if (!Object.hasOwn(offsets, direction)) return false
-    const [dx, dy] = offsets[direction]
+    if (!Object.hasOwn(movementOffsets, direction)) return false
+    const [dx, dy] = movementOffsets[direction]
     const start = regionDisplayPosition(s.location, s.position)
     const x = start.x + dx, y = start.y + dy
     if (!regionTileAt(s.location, x, y)?.walkable) return false

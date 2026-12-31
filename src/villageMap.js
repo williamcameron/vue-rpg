@@ -121,6 +121,9 @@ export function villageDialogue(game, id) {
   return canTalkToNpc(game, npc) ? npc.name + ': ' + npc.dialogue : null
 }
 
+// Shared by actual movement and read-only route guidance.
+export const movementOffsets = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+
 // Scoped to the focused movement area; modified shortcuts and native activation keys are untouched.
 export function movementDirection(event) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null

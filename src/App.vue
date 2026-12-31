@@ -45,6 +45,9 @@ body {
 }
 nav { display: flex; flex-wrap: wrap; gap: 6px; }
 nav a {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   padding: 10px 16px;
   color: #c9d7cd;
   font-weight: 600;
