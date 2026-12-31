@@ -72,6 +72,20 @@
             </ul>
             <p v-if="dialogue" class="dialogue">{{ dialogue }}</p>
           </section>
+          <section v-if="atMerchant" class="villagers shop" aria-labelledby="shop-heading">
+            <h3 id="shop-heading">Merchant Bram’s shop</h3>
+            <p class="muted">{{ game.gold }} gold available. Trade one item at a time; unequip gear before selling your last copy.</p>
+            <ul class="shop-list">
+              <li v-for="(prices, item) in merchantPrices" :key="item">
+                <div><strong>{{ itemDefinitions[item].name }}</strong><small>{{ itemDefinitions[item].description }} · Owned: {{ game.inventory[item] ?? 0 }}</small></div>
+                <div class="trade-actions">
+                  <button v-if="prices.buy" class="secondary" :disabled="!canTrade('buy', item)" :aria-label="'Buy ' + itemDefinitions[item].name + ' for ' + prices.buy + ' gold'" @click="tradeItem('buy', item)">Buy · {{ prices.buy }}g</button>
+                  <button class="secondary" :disabled="!canTrade('sell', item)" :aria-label="'Sell ' + itemDefinitions[item].name + ' for ' + prices.sell + ' gold'" @click="tradeItem('sell', item)">Sell · {{ prices.sell }}g</button>
+                </div>
+              </li>
+            </ul>
+            <p class="trade-status" role="status">{{ tradeMessage }}</p>
+          </section>
           <div class="actions">
             <button :disabled="!canExplore" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore forest' }}</button>
             <button v-if="game.location === 'Forest'" :disabled="!game.hp || !game.enemy" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
@@ -145,12 +159,13 @@ import { enemyById } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
+import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
 
 export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '' }
   },
   computed: {
     game() { return this.session.game },
@@ -168,11 +183,17 @@ export default {
       if (this.game.location === 'Village') return 'Enter the forest from the marked gate.'
       return this.availableEnemy ? 'Encounter site: ' + this.availableEnemy.name + '. Start a battle or keep exploring.' : 'Walk to a marked enemy site to start a battle, or return through the gate.'
     },
+    atMerchant() { return canVisitMerchant(this.game) },
     canExplore() { return rules.canExplore(this.game) },
     canUsePotion() { return rules.canUsePotion(this.game) },
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    canTrade(action, id) { return tradeTotal(this.game, action, id) !== null },
+    tradeItem(action, id) {
+      this.tradeMessage = gameState.trade(action, id) ?? 'Trade unavailable.'
+      this.record(this.tradeMessage)
+    },
     gearOptions(slot) { return Object.keys(this.game.inventory).filter(id => validEquipmentChoice(this.game.inventory, slot, id)) },
     equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
@@ -183,6 +204,7 @@ export default {
       this.record(message)
     },
     move(direction) {
+      this.tradeMessage = ''
       this.fileMessage = ''
       if (gameState.move(direction)) {
         this.dialogue = ''
@@ -206,6 +228,7 @@ export default {
       if (this.events.length > 10) this.events.pop()
     },
     act(action) {
+      this.tradeMessage = ''
       this.dialogue = ''
       this.movementStatus = ''
       this.fileMessage = ''
@@ -242,6 +265,7 @@ export default {
       try {
         if (gameState.importSave(await file.text(), () => window.confirm('Replace your current adventure with this backup?'))) {
           this.dialogue = ''
+          this.tradeMessage = ''
           this.movementStatus = ''
           this.events = []
           this.record('Adventure restored from a backup.')
@@ -255,6 +279,7 @@ export default {
       if (window.confirm('Reset all adventure progress?')) {
         this.fileMessage = ''
         this.dialogue = ''
+        this.tradeMessage = ''
         this.movementStatus = ''
         gameState.reset()
         this.events = []
@@ -309,6 +334,13 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .villagers { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #15251e; }
 .villagers h3 { margin: 0 0 6px; font-family: Georgia, serif; color: #e9d39d; }
 .villagers .muted { margin: 0; }
+.shop-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.shop-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.shop-list li > div:first-child { min-width: 0; flex: 1 1 190px; }
+.shop-list small { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
+.trade-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.trade-actions button { padding: 8px 10px; font-size: .85rem; }
+.trade-status { margin: 8px 0 0; min-height: 1.3em; color: #e9d39d; overflow-wrap: anywhere; }
 .villager-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .villager-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
 .villager-list li + li { border-top: 1px solid var(--border); }

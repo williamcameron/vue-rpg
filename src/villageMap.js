@@ -54,7 +54,7 @@ export function villageDisplayPosition(position) {
 
 export const villageNpcs = [
   { id: 'elder', name: 'Elder Mira', x: 2, y: 1, dialogue: 'Welcome to Oakwood! The forest beyond our village is restless. Prepare carefully, and return here if you need to recover.' },
-  { id: 'merchant', name: 'Merchant Bram', x: 7, y: 4, dialogue: 'Adventurers always need supplies. Keep your gold safe; my shop will open soon.' }
+  { id: 'merchant', name: 'Merchant Bram', x: 7, y: 4, dialogue: 'Adventurers always need supplies. Buy gear and potions here, or sell unwanted loot for gold.' }
 ]
 
 export function canTalkToNpc(game, npc) {

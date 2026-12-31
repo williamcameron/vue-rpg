@@ -302,3 +302,25 @@ test('noncombat potion saves health and quantity together, never uses a missing 
   reloaded.act('explore') // not an encounter tile
   assert.equal(writes.length, 2)
 })
+
+test('merchant transactions persist inventory and gold together; invalid trades never write', () => {
+  const start = { ...rules.fresh(), position: { x: 6, y: 4 }, gold: 10 }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.trade('sell', 'wooden-sword'), null)
+  assert.equal(writes.length, 0)
+  assert.equal(session.trade('buy', 'healing-potion', 2), 'Bought 2 × healing potion for 8 gold.')
+  assert.deepEqual(writes, [backupKey, key])
+  const saved = JSON.parse(data.get(key))
+  assert.equal(saved.gold, 2)
+  assert.equal(saved.inventory['healing-potion'], 3)
+  const reloaded = createGameState(() => storage)
+  assert.deepEqual(reloaded.state.game, saved)
+  assert.equal(reloaded.trade('buy', 'healing-potion'), null)
+  assert.equal(writes.length, 2)
+  assert.equal(reloaded.trade('sell', 'healing-potion'), 'Sold 1 × healing potion for 2 gold.')
+  const after = createGameState(() => storage).state.game
+  assert.equal(after.gold, 4)
+  assert.equal(after.inventory['healing-potion'], 2)
+  assert.deepEqual(writes, [backupKey, key, backupKey, key])
+})

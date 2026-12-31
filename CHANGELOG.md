@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Open Merchant Bram’s village shop with gold-priced gear and potions, sellable loot, protected equipped items and validated persistent transactions (roadmap [#101](https://github.com/williamcameron/vue-rpg/issues/101)).
+
 - Allow healing potions in the village and forest outside combat, retain combat retaliation, and validate health and stack bounds with accurate recovery messages (roadmap [#100](https://github.com/williamcameron/vue-rpg/issues/100)).
 
 - Add four persistent equipment slots, attack and defence bonuses, and an obtainable iron sword upgrade, with ownership and compatibility validation (roadmap [#99](https://github.com/williamcameron/vue-rpg/issues/99)).
