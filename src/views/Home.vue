@@ -59,7 +59,7 @@
             <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
           </div>
           <p v-if="activeEnemy && game.hp" class="muted">
-            Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-if="activeEnemy.rewards.potions"> · {{ activeEnemy.rewards.potions }} healing potion</span>
+            Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
           </p>
           <section v-if="game.location === 'Village'" class="villagers" aria-labelledby="villagers-heading">
             <h3 id="villagers-heading">Meet the villagers</h3>
@@ -101,7 +101,7 @@
           <h2 id="kit-heading">Inventory</h2>
           <ul class="items">
             <li v-for="(quantity, item) in game.inventory" :key="item">
-              <span>{{ item.replaceAll('-', ' ') }}</span><strong>×{{ quantity }}</strong>
+              <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }} · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
             </li>
           </ul>
           <p class="muted">Healing potions can be earned in battle and used during combat when injured.</p>
@@ -129,6 +129,7 @@
 import { gameState } from '../gameState.js'
 import rules, { levelCap, maxHp, attackDamage, xpThreshold } from '../game.js'
 import { enemyById } from '../enemies.js'
+import { itemDefinitions } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
 
@@ -136,7 +137,7 @@ export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions }
   },
   computed: {
     game() { return this.session.game },
@@ -278,8 +279,9 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .side-panel { display: grid; gap: 16px; min-width: 0; }
 .items { list-style: none; margin: 12px 0; padding: 0; }
 .items li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.items li span { text-transform: capitalize; overflow-wrap: anywhere; }
-.items li strong { color: #e9d39d; }
+.items li div { min-width: 0; }
+.items li small { display: block; color: var(--muted); font-size: .8rem; margin-top: 4px; }
+.items li strong { color: #e9d39d; overflow-wrap: anywhere; max-width: 45%; }
 .kit .muted { margin: 0; }
 .world-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .location-tag { padding: 4px 10px; border-radius: 20px; border: 1px solid #506a53; color: #d4e4c3; background: #283d2e; font-size: .8rem; }

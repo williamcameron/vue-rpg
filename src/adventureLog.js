@@ -1,4 +1,5 @@
 import { enemyById } from './enemies.js'
+import { itemDefinitions } from './items.js'
 
 export function describeAction(action, before, after) {
   if (action === 'explore' && after.enemy > before.enemy) {
@@ -9,8 +10,11 @@ export function describeAction(action, before, after) {
   }
   if (action === 'attack' && after.enemy < before.enemy) {
     if (!after.enemy) {
-      const potions = after.inventory['healing-potion'] - before.inventory['healing-potion']
-      const loot = potions > 0 ? `, +${potions} healing potion${potions === 1 ? '' : 's'}` : ''
+      let loot = ''
+      for (const id of Object.keys(enemyById(before.enemyId).rewards.loot)) {
+        const gained = (after.inventory[id] ?? 0) - (before.inventory[id] ?? 0)
+        if (gained > 0) loot += `, +${gained} ${itemDefinitions[id].name.toLowerCase()}`
+      }
       const levelUp = after.level > before.level ? ` Level up! Reached level ${after.level}.` : ''
       return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP${loot}.${levelUp}`
     }

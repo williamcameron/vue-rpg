@@ -176,7 +176,10 @@ test('five forest encounter sites are unique and walkable, and only start a batt
     assert.equal(game.enemyId, null)
     assert.equal(game.gold, enemy.rewards.gold)
     assert.equal(game.xp, enemy.rewards.xp)
-    assert.equal(game.inventory['healing-potion'], 1 + enemy.rewards.potions)
+    for (const [id, quantity] of Object.entries(enemy.rewards.loot)) {
+      assert.equal(game.inventory[id], (id === 'healing-potion' ? 1 : 0) + quantity)
+    }
+    assert.equal(game.inventory['healing-potion'], 1 + (enemy.rewards.loot['healing-potion'] ?? 0))
   }
   const game = {...rules.fresh(), location: 'Forest', position: {x: 1, y: 0}}
   assert.equal(rules.canExplore(game), false)
@@ -257,11 +260,11 @@ test('previously defeated version 1 and 2 saves recover with earned progress int
 
 test('enemy rewards match the initial balance and only award on victory', () => {
   assert.deepEqual(enemyTypes.map(({ id, rewards }) => [id, rewards]), [
-    ['goblin', { gold: 3, xp: 5, potions: 0 }],
-    ['moss-slime', { gold: 2, xp: 3, potions: 0 }],
-    ['wild-wolf', { gold: 5, xp: 8, potions: 0 }],
-    ['thorn-wisp', { gold: 4, xp: 6, potions: 1 }],
-    ['stone-beetle', { gold: 6, xp: 10, potions: 1 }]
+    ['goblin', { gold: 3, xp: 5, loot: {} }],
+    ['moss-slime', { gold: 2, xp: 3, loot: { 'moss-gel': 1 } }],
+    ['wild-wolf', { gold: 5, xp: 8, loot: { 'wolf-pelt': 1 } }],
+    ['thorn-wisp', { gold: 4, xp: 6, loot: { 'healing-potion': 1 } }],
+    ['stone-beetle', { gold: 6, xp: 10, loot: { 'healing-potion': 1, 'beetle-shell': 1 } }]
   ])
   const s = { ...rules.fresh(), location: 'Forest', position: { x: 5, y: 4 } }
   rules.explore(s)
@@ -343,4 +346,22 @@ test('victory reconciles multiple earned thresholds and preserves excess XP', ()
   while (s.enemy) rules.attack(s)
   assert.deepEqual([s.level, s.xp, s.hp], [4, 129, 20])
   assert.equal(s.xp - xpThreshold(s.level), 9)
+})
+
+test('material loot stacks across victories and survives save reloads', () => {
+  const s = { ...rules.fresh(), location: 'Forest', position: { x: 1, y: 2 } }
+  rules.explore(s)
+  rules.flee(s)
+  assert.equal(s.inventory['moss-gel'], undefined)
+  rules.explore(s)
+  rules.attack(s)
+  const before = structuredClone(s)
+  rules.attack(s)
+  assert.equal(describeAction('attack', before, s), 'Moss slime defeated! +2 gold, +3 XP, +1 moss gel.')
+  rules.explore(s)
+  while (s.enemy) rules.attack(s)
+  assert.equal(s.inventory['moss-gel'], 2)
+  assert.deepEqual(rules.load(JSON.stringify(s)), s)
+  s.inventory['moss-gel'] = -1
+  assert.equal(rules.decode(JSON.stringify(s)), null)
 })
