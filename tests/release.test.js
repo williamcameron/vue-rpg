@@ -6,6 +6,7 @@ import { regionRows, regionTileAt, villageNpcs, caveEntrance, ironpeakEntrance, 
 import { enemyTypes, enemyById, regionEncounters, guarded, enraged } from '../src/enemies.js'
 import { itemDefinitions } from '../src/items.js'
 import { questDefinitions, finalQuestId, citadelUnlocked } from '../src/quests.js'
+import { recipes } from '../src/crafting.js'
 import { merchantPrices } from '../src/merchant.js'
 
 test('release content targets, sprite references, obtainable items, quest targets and connected maps', () => {
@@ -14,7 +15,7 @@ test('release content targets, sprite references, obtainable items, quest target
   assert.equal(levelCap, 10)
   assert.equal(Object.keys(questDefinitions).length, 15)
   assert.equal(enemyTypes.length, 20)
-  assert.equal(Object.keys(itemDefinitions).length, 30)
+  assert.equal(Object.keys(itemDefinitions).length, 33)
   const encountered = new Set()
   for (const [region, rows] of Object.entries(regionRows)) {
     const reachable = new Set()
@@ -47,8 +48,9 @@ test('release content targets, sprite references, obtainable items, quest target
       loot.add(id)
     }
   }
+  for (const id of Object.keys(recipes)) assert.ok(sprites.includes('id="' + id + '"'))
   for (const id of Object.keys(itemDefinitions)) {
-    assert.ok(loot.has(id) || merchantPrices[id]?.buy || rules.fresh().inventory[id], id + ' is obtainable')
+    assert.ok(loot.has(id) || merchantPrices[id]?.buy || rules.fresh().inventory[id] || recipes[id], id + ' is obtainable')
   }
   for (const quest of Object.values(questDefinitions)) {
     assert.ok(villageNpcs.some(npc => npc.id === quest.giver))

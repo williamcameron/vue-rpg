@@ -28,6 +28,9 @@ export const itemDefinitions = {
   'rune-shield': { name: 'Rune shield', type: 'Shield', defence: 3, description: 'A warded shield. +3 defence.' },
   'void-essence': { name: 'Void essence', type: 'Material', description: 'A trace of strange citadel magic.' },
   'eclipse-staff': { name: 'Eclipse staff', type: 'Weapon', attack: 6, description: 'A staff charged with eclipse magic. +6 attack.' },
+  'thorn-band': { name: 'Thorn band', type: 'Accessory', attack: 2, description: 'An aggressive band crafted from forest materials. +2 attack.' },
+  'shell-ward': { name: 'Shell ward', type: 'Accessory', defence: 2, description: 'A protective charm crafted from beetle shells. +2 defence.' },
+  'trail-charm': { name: 'Trail charm', type: 'Accessory', attack: 1, defence: 1, description: 'A balanced charm crafted from wolf pelts and moss. +1 attack and defence.' },
   'regent-seal': { name: 'Regent seal', type: 'Accessory', attack: 4, description: 'Proof of victory over the Dark Citadel. +4 attack.' }
 }
 

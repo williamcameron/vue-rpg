@@ -98,4 +98,13 @@
   <symbol id="citadel-regent" viewBox="0 0 16 16">
     <path fill="#241b32" d="M3 0h2v3h2V1h2v2h2V0h2v6h2v8h-3v2H4v-2H1V6h2z"/><path fill="#d6a858" d="M4 1h1v3h3V2h1v2h3V1h1v5H4z"/><path fill="#8e4765" d="M4 6h8v4H4zM2 8h2v5H2zM12 8h2v5h-2zM5 10h6v5H5z"/><path fill="#fbe2a1" d="M5 7h2v1H5zM9 7h2v1H9zM7 10h2v4H7z"/>
   </symbol>
+  <symbol id="thorn-band" viewBox="0 0 16 16">
+    <path fill="#402b24" d="M5 1h6v3h3v8h-3v3H5v-3H2V4h3z"/><path fill="#cba270" d="M5 4h6v2h1v5h-2v2H6v-2H4V6h1zm1 2v4h4V6z"/><path fill="#d46f4d" d="M7 0h2v4H7zM12 2h2v3h-2z"/>
+  </symbol>
+  <symbol id="shell-ward" viewBox="0 0 16 16">
+    <path fill="#34343b" d="M3 2h10v2h2v7h-3v3H9v2H7v-2H4v-3H1V4h2z"/><path fill="#76968b" d="M4 3h8v2h2v5h-3v3H5v-3H2V5h2z"/><path fill="#e4e6b7" d="M7 4h2v7H7zM4 5h2v3H4zM10 5h2v3h-2z"/>
+  </symbol>
+  <symbol id="trail-charm" viewBox="0 0 16 16">
+    <path fill="#805738" d="M7 0h2v3h3v2h2v5h-3v3H9v2H7v-2H5v-3H2V5h2V3h3z"/><path fill="#9bb76e" d="M7 4h2v2h3v3H9v3H7V9H4V6h3z"/><path fill="#e3ce8a" d="M7 6h2v3H7z"/>
+  </symbol>
 </svg>

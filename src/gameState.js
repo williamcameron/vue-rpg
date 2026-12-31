@@ -3,6 +3,7 @@ import rules from './game.js'
 import { describeAction } from './adventureLog.js'
 import { itemDefinitions } from './items.js'
 import { trade } from './merchant.js'
+import { craft } from './crafting.js'
 import { questDefinitions, acceptQuest, deliverQuest, claimQuest } from './quests.js'
 
 const key = 'vue-rpg-save'
@@ -94,6 +95,12 @@ export function createGameState(getStorage = () => window.localStorage) {
       if (total === null) return null
       save()
       return `${action === 'buy' ? 'Bought' : 'Sold'} ${quantity} × ${itemDefinitions[id].name.toLowerCase()} for ${total} gold.`
+    },
+    craft(id) {
+      const nextGame = { ...state.game }
+      if (!craft(nextGame, id) || !save(nextGame)) return null
+      state.game = nextGame
+      return 'Crafted ' + itemDefinitions[id].name + '.'
     },
     equip(slot, id) {
       if (!rules.equip(state.game, slot, id)) return null

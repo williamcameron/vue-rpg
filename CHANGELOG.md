@@ -2,6 +2,9 @@
 
 ## 2026-12-31
 
+- Reorganise the adventure into a map-first layout with compact HUD, contextual actions, accessible collapsible character/journal/settings panels and a recent-event strip; add a persistent quest tracker, objective markers and region guidance ([#148](https://github.com/williamcameron/vue-rpg/issues/148), [#149](https://github.com/williamcameron/vue-rpg/issues/149)).
+- Add Bram's workshop with three original accessory sidegrades, material requirements, quest-delivery warnings, equipment comparisons and atomic crafting with save-failure protection ([#151](https://github.com/williamcameron/vue-rpg/issues/151)).
+
 - Preserve the current adventure and log when a reset cannot be saved, report the storage failure beside the reset controls, and retain existing backup and recovery handling ([#146](https://github.com/williamcameron/vue-rpg/issues/146)).
 
 - Follow up on live v1.0 verification: bring the adventure log and equipment closer to combat, collapse locked and claimed quests into keyboard-accessible disclosures, keep quest and shop action focus recoverable, and show only buyable stock or owned loot in the shop. Record successful CI, live Pages deployment and browser smoke evidence, and remaining device/accessibility and dependency-gate checks ([#116](https://github.com/williamcameron/vue-rpg/issues/116), [#135](https://github.com/williamcameron/vue-rpg/issues/135)).

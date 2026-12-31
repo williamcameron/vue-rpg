@@ -3,7 +3,7 @@ const key = 'vue-rpg-preferences'
 export function readPreferences(getStorage = () => window.localStorage) {
   try {
     const saved = JSON.parse(getStorage().getItem(key))
-    return { sound: saved?.sound === true, motion: saved?.motion !== false }
+    return { sound: saved?.sound === true, motion: saved?.motion !== false, ...(typeof saved?.trackedQuest === 'string' ? { trackedQuest: saved.trackedQuest } : {}), ...(saved?.hideGuide === true ? { hideGuide: true } : {}) }
   } catch (_) {
     return { sound: false, motion: true }
   }
@@ -11,7 +11,7 @@ export function readPreferences(getStorage = () => window.localStorage) {
 
 export function savePreferences(preferences, getStorage = () => window.localStorage) {
   try {
-    getStorage().setItem(key, JSON.stringify({ sound: preferences.sound === true, motion: preferences.motion !== false }))
+    getStorage().setItem(key, JSON.stringify({ sound: preferences.sound === true, motion: preferences.motion !== false, ...(typeof preferences.trackedQuest === 'string' ? { trackedQuest: preferences.trackedQuest } : {}), ...(preferences.hideGuide === true ? { hideGuide: true } : {}) }))
     return true
   } catch (_) {
     return false
