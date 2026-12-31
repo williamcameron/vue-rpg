@@ -44,7 +44,7 @@ test('shared game state reacts to changes and preserves old saves', async () => 
     const previous = data.get(key)
     assert.equal(session.act('load'), null)
     assert.equal(data.get(key), previous)
-    session.reset()
+    assert.equal(session.reset(), true)
     assert.equal(session.state.game.hp, 20)
     assert.equal(JSON.parse(data.get(key)).gold, 0)
   } finally {
@@ -58,8 +58,10 @@ test('game remains playable if storage is unavailable', () => {
   session.act('explore')
   assert.equal(session.state.game.enemy, 9)
   assert.match(session.state.saveStatus, /Unable to save/)
-  session.reset()
-  assert.equal(session.state.game.location, 'Village')
+  const before = session.exportSave()
+  assert.equal(session.reset(), false)
+  assert.equal(session.exportSave(), before)
+  assert.match(session.state.saveStatus, /Unable to save/)
 })
 
 test('application templates compile without errors', () => {
