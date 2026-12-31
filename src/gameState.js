@@ -1,6 +1,7 @@
 import { reactive, readonly } from 'vue'
 import rules from './game.js'
 import { describeAction } from './adventureLog.js'
+import { itemDefinitions } from './items.js'
 
 const key = 'vue-rpg-save'
 const backupKey = key + '-backup'
@@ -76,6 +77,11 @@ export function createGameState(getStorage = () => window.localStorage) {
       rules[action](state.game)
       if (JSON.stringify(state.game) !== previous) save()
       return describeAction(action, before, state.game)
+    },
+    equip(slot, id) {
+      if (!rules.equip(state.game, slot, id)) return null
+      save()
+      return id === null ? `Unequipped ${slot}.` : `Equipped ${itemDefinitions[id].name}.`
     },
     move(direction) {
       if (!rules.move(state.game, direction)) return false

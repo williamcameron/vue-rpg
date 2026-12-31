@@ -33,7 +33,7 @@ test('adventure log describes real combat outcomes and ignores blocked actions',
   assert.equal(act('explore'), null)
   assert.equal(act('attack'), 'You dealt 3 damage and took 2 damage.')
   act('attack')
-  assert.equal(act('attack'), 'Goblin defeated! +3 gold, +5 XP.')
+  assert.equal(act('attack'), 'Goblin defeated! +3 gold, +5 XP, +1 iron sword.')
   assert.equal(act('attack'), null)
   assert.equal(act('rest'), 'Rested in Oakwood Village. Health restored.')
   s.hp = 1
@@ -260,7 +260,7 @@ test('previously defeated version 1 and 2 saves recover with earned progress int
 
 test('enemy rewards match the initial balance and only award on victory', () => {
   assert.deepEqual(enemyTypes.map(({ id, rewards }) => [id, rewards]), [
-    ['goblin', { gold: 3, xp: 5, loot: {} }],
+    ['goblin', { gold: 3, xp: 5, loot: { 'iron-sword': 1 } }],
     ['moss-slime', { gold: 2, xp: 3, loot: { 'moss-gel': 1 } }],
     ['wild-wolf', { gold: 5, xp: 8, loot: { 'wolf-pelt': 1 } }],
     ['thorn-wisp', { gold: 4, xp: 6, loot: { 'healing-potion': 1 } }],
@@ -307,7 +307,7 @@ test('level thresholds, stats and carryover are consistent at boundaries', () =>
   const before = structuredClone(s)
   rules.attack(s)
   assert.deepEqual([s.level, s.xp, s.hp], [2, 23, 10])
-  assert.equal(describeAction('attack', before, s), 'Goblin defeated! +3 gold, +5 XP. Level up! Reached level 2.')
+  assert.equal(describeAction('attack', before, s), 'Goblin defeated! +3 gold, +5 XP, +1 iron sword. Level up! Reached level 2.')
   assert.equal(s.xp - xpThreshold(s.level), 3)
   rules.explore(s)
   rules.attack(s)

@@ -17,7 +17,7 @@
       <div class="stat">
         <span>Level</span>
         <strong>{{ game.level }}</strong>
-        <small>Attack: {{ playerAttack }}</small>
+        <small>Attack: {{ playerAttack }} · Defence: {{ playerDefence }}</small>
       </div>
       <div class="stat">
         <span>Gold</span>
@@ -97,11 +97,24 @@
             </ul>
           </div>
         </section>
+        <section class="kit" aria-labelledby="equipment-heading">
+          <h2 id="equipment-heading">Equipment</h2>
+          <p class="muted">Change equipment outside combat. Equipped items remain in your inventory.</p>
+          <div class="equipment-slots">
+            <label v-for="slot in equipmentSlots" :key="slot">
+              <span>{{ slot }}</span>
+              <select :value="game.equipment[slot] ?? ''" :disabled="!!game.enemy || !game.hp" @change="equip(slot, $event.target.value || null)">
+                <option value="">Empty</option>
+                <option v-for="id in gearOptions(slot)" :key="id" :value="id">{{ itemDefinitions[id].name }}</option>
+              </select>
+            </label>
+          </div>
+        </section>
         <section class="kit" aria-labelledby="kit-heading">
           <h2 id="kit-heading">Inventory</h2>
           <ul class="items">
             <li v-for="(quantity, item) in game.inventory" :key="item">
-              <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }} · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
+              <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }}<template v-if="equipmentSlots.some(slot => game.equipment[slot] === item)"> · Equipped</template> · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
             </li>
           </ul>
           <p class="muted">Healing potions can be earned in battle and used during combat when injured.</p>
@@ -127,9 +140,9 @@
 
 <script>
 import { gameState } from '../gameState.js'
-import rules, { levelCap, maxHp, attackDamage, xpThreshold } from '../game.js'
+import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold } from '../game.js'
 import { enemyById } from '../enemies.js'
-import { itemDefinitions } from '../items.js'
+import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
 
@@ -137,12 +150,13 @@ export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots }
   },
   computed: {
     game() { return this.session.game },
     maximumHealth() { return maxHp(this.game.level) },
-    playerAttack() { return attackDamage(this.game.level) },
+    playerAttack() { return attackDamage(this.game.level, this.game.equipment) },
+    playerDefence() { return defence(this.game.equipment) },
     levelStartXp() { return xpThreshold(this.game.level) },
     nextLevelXp() { return this.game.level < levelCap ? xpThreshold(this.game.level + 1) : null },
     saveStatus() { return this.session.saveStatus },
@@ -159,6 +173,8 @@ export default {
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    gearOptions(slot) { return Object.keys(this.game.inventory).filter(id => validEquipmentChoice(this.game.inventory, slot, id)) },
+    equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
     talk(npc) {
       const message = villageDialogue(this.game, npc.id)
@@ -261,7 +277,7 @@ h2 { font-size: clamp(1.25rem, 3vw, 1.55rem); }
 .stat { min-width: 0; padding: 16px 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
 .stat span { display: block; color: var(--muted); font-size: .8rem; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
 .stat strong { display: block; font-size: clamp(1.5rem, 4vw, 2.1rem); line-height: 1.25; margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.stat small { font-size: .9rem; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.stat small { font-size: .9rem; color: var(--muted); font-weight: 500; }
 .gold { color: #e9d39d; }
 progress { display: block; width: 100%; height: 10px; margin-top: 12px; border: 0; background: #38473d; border-radius: 8px; accent-color: #a5c77f; }
 progress::-webkit-progress-bar { background: #38473d; border-radius: 8px; }
@@ -282,7 +298,11 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .items li div { min-width: 0; }
 .items li small { display: block; color: var(--muted); font-size: .8rem; margin-top: 4px; }
 .items li strong { color: #e9d39d; overflow-wrap: anywhere; max-width: 45%; }
-.kit .muted { margin: 0; }
+.kit .muted { margin: 8px 0; }
+.equipment-slots { display: grid; gap: 10px; margin-top: 12px; }
+.equipment-slots label { display: grid; gap: 4px; color: var(--muted); font-size: .85rem; text-transform: capitalize; }
+.equipment-slots select { min-height: 44px; min-width: 0; width: 100%; padding: 8px; background: #283c31; border: 1px solid #526b59; border-radius: 8px; color: #e4eee4; font: inherit; }
+.equipment-slots select:disabled { opacity: .7; cursor: not-allowed; }
 .world-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .location-tag { padding: 4px 10px; border-radius: 20px; border: 1px solid #506a53; color: #d4e4c3; background: #283d2e; font-size: .8rem; }
 .scene-status { color: #d7e2d7; min-height: 3em; margin: 12px 0 18px; }

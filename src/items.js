@@ -1,11 +1,11 @@
 export const itemDefinitions = {
-  'wooden-sword': { name: 'Wooden sword', type: 'Weapon', description: 'Your trusty starter blade.' },
+  'wooden-sword': { name: 'Wooden sword', type: 'Weapon', attack: 1, description: 'Your trusty starter blade. +1 attack.' },
   'healing-potion': { name: 'Healing potion', type: 'Consumable', description: 'Restores up to 8 health during combat before retaliation.' },
-  'iron-sword': { name: 'Iron sword', type: 'Weapon', description: 'A sturdy forged blade.' },
-  'oak-staff': { name: 'Oak staff', type: 'Weapon', description: 'A carved wooden staff.' },
-  'leather-armour': { name: 'Leather armour', type: 'Armour', description: 'Lightweight protective clothing.' },
-  'iron-shield': { name: 'Iron shield', type: 'Shield', description: 'A solid metal guard.' },
-  'copper-ring': { name: 'Copper ring', type: 'Accessory', description: 'A simple polished band.' },
+  'iron-sword': { name: 'Iron sword', type: 'Weapon', attack: 2, description: 'A sturdy forged blade. +2 attack.' },
+  'oak-staff': { name: 'Oak staff', type: 'Weapon', attack: 1, description: 'A carved wooden staff. +1 attack.' },
+  'leather-armour': { name: 'Leather armour', type: 'Armour', defence: 1, description: 'Lightweight protective clothing. +1 defence.' },
+  'iron-shield': { name: 'Iron shield', type: 'Shield', defence: 1, description: 'A solid metal guard. +1 defence.' },
+  'copper-ring': { name: 'Copper ring', type: 'Accessory', attack: 1, description: 'A simple polished band. +1 attack.' },
   'moss-gel': { name: 'Moss gel', type: 'Material', description: 'A sticky residue collected from moss slimes.' },
   'wolf-pelt': { name: 'Wolf pelt', type: 'Material', description: 'Thick fur collected from wild wolves.' },
   'beetle-shell': { name: 'Beetle shell', type: 'Material', description: 'A hard fragment from a stone beetle.' }
@@ -27,4 +27,14 @@ export function removeItem(inventory, id, quantity = 1) {
   if (!Number.isSafeInteger(current) || current < quantity) return false
   inventory[id] = current - quantity
   return true
+}
+
+export const equipmentSlots = ['weapon', 'armour', 'shield', 'accessory']
+
+export function validEquipmentChoice(inventory, slot, id) {
+  return equipmentSlots.includes(slot) && (id === null || (
+    typeof id === 'string' && Object.hasOwn(itemDefinitions, id) &&
+    itemDefinitions[id].type.toLowerCase() === slot && Object.hasOwn(inventory, id) &&
+    Number.isSafeInteger(inventory[id]) && inventory[id] > 0
+  ))
 }

@@ -181,7 +181,7 @@ test('victory persists rewards and cleared encounter together and never pays aga
   session.act('explore')
   session.act('attack'); session.act('attack')
   const finishing = createGameState(() => storage)
-  assert.equal(finishing.act('attack'), 'Goblin defeated! +3 gold, +5 XP.')
+  assert.equal(finishing.act('attack'), 'Goblin defeated! +3 gold, +5 XP, +1 iron sword.')
   const restored = createGameState(() => storage)
   assert.equal(restored.state.game.enemy, 0)
   assert.equal(restored.state.game.enemyId, null)
@@ -264,4 +264,26 @@ test('loading an older high-XP save preserves original bytes until a meaningful 
   session.act('rest')
   assert.equal(data.get(backupKey), original)
   assert.equal(createGameState(() => storage).state.game.hp, 26)
+})
+
+test('equipment changes save once, preserve inventory and reject blocked changes', () => {
+  const { data, writes, storage } = fixture([])
+  const session = createGameState(() => storage)
+  assert.equal(session.equip('weapon', 'iron-sword'), null)
+  assert.equal(session.equip('weapon', 'wooden-sword'), null)
+  assert.equal(writes.length, 0)
+  session.act('explore')
+  const before = writes.length
+  assert.equal(session.equip('weapon', null), null)
+  assert.equal(writes.length, before)
+  session.act('attack'); session.act('attack'); session.act('attack')
+  const inventory = { ...session.state.game.inventory }
+  const previous = writes.length
+  assert.equal(session.equip('weapon', 'iron-sword'), 'Equipped Iron sword.')
+  assert.deepEqual(writes.slice(previous), [backupKey, key])
+  assert.deepEqual(JSON.parse(data.get(key)).inventory, inventory)
+  const reloaded = createGameState(() => storage)
+  assert.equal(reloaded.state.game.equipment.weapon, 'iron-sword')
+  assert.equal(reloaded.equip('weapon', null), 'Unequipped weapon.')
+  assert.equal(createGameState(() => storage).state.game.equipment.weapon, null)
 })

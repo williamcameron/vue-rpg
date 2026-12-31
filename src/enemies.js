@@ -1,5 +1,5 @@
 export const enemyTypes = [
-  { id: 'goblin', name: 'Goblin', icon: '👺', maxHp: 9, damage: 2, rewards: { gold: 3, xp: 5, loot: {} } },
+  { id: 'goblin', name: 'Goblin', icon: '👺', maxHp: 9, damage: 2, rewards: { gold: 3, xp: 5, loot: { 'iron-sword': 1 } } },
   { id: 'moss-slime', name: 'Moss slime', icon: '💧', maxHp: 6, damage: 1, rewards: { gold: 2, xp: 3, loot: { 'moss-gel': 1 } } },
   { id: 'wild-wolf', name: 'Wild wolf', icon: '🐺', maxHp: 9, damage: 3, rewards: { gold: 5, xp: 8, loot: { 'wolf-pelt': 1 } } },
   { id: 'thorn-wisp', name: 'Thorn wisp', icon: '✨', maxHp: 6, damage: 2, rewards: { gold: 4, xp: 6, loot: { 'healing-potion': 1 } } },
