@@ -1,10 +1,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { canVisitMerchant, merchantPrices, tradeTotal, trade } from '../src/merchant.js'
+import { canVisitMerchant, merchantPrices, merchantListings, tradeTotal, trade } from '../src/merchant.js'
 import { itemDefinitions } from '../src/items.js'
 
 const nearby = () => ({ ...rules.fresh(), position: { x: 6, y: 4 }, gold: 50 })
+
+test('merchant lists buyable stock and only owned sell-only loot', () => {
+  const game = nearby()
+  const ids = () => merchantListings(game).map(([id]) => id)
+  assert.deepEqual(ids(), Object.keys(merchantPrices).filter(id => merchantPrices[id].buy))
+  game.inventory['void-essence'] = 1
+  assert.ok(ids().includes('void-essence'))
+  assert.equal(trade(game, 'sell', 'void-essence'), merchantPrices['void-essence'].sell)
+  assert.equal(ids().includes('void-essence'), false)
+  game.inventory['healing-potion'] = 0
+  assert.ok(ids().includes('healing-potion'), 'Buyable stock remains visible when inventory is empty')
+})
 
 test('merchant opens only next to Bram in the village while alive and out of combat', () => {
   const game = nearby()

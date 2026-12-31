@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Follow up on live v1.0 verification: bring the adventure log and equipment closer to combat, collapse locked and claimed quests into keyboard-accessible disclosures, keep quest and shop action focus recoverable, and show only buyable stock or owned loot in the shop. Record successful CI, live Pages deployment and browser smoke evidence, and remaining device/accessibility and dependency-gate checks ([#116](https://github.com/williamcameron/vue-rpg/issues/116), [#135](https://github.com/williamcameron/vue-rpg/issues/135)).
+
 - Prepare v1.0: add Dark Citadel, gated by level 10 and mountain quests, four original-sprite encounters, a guarded/enraging one-time final boss, persistent completion screen and final rewards. Expand the deeper cave and Ironpeak to reach five regions, ten levels, fifteen quests, twenty enemies and thirty items. Verify full fresh-save progression, map connectivity, references and reloads; update the player guide and release checklist ([#114](https://github.com/williamcameron/vue-rpg/issues/114), [#115](https://github.com/williamcameron/vue-rpg/issues/115), [#116](https://github.com/williamcameron/vue-rpg/issues/116)).
 - Remove the obsolete Dependabot auto-merge workflow and document CI-gated dependency review; retain the normal quality and Pages workflows ([#135](https://github.com/williamcameron/vue-rpg/issues/135)).
 
