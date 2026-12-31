@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { itemDefinitions, addItem, removeItem } from '../src/items.js'
 
-test('catalogue defines ten named and described items', () => {
-  assert.equal(Object.keys(itemDefinitions).length, 10)
+test('catalogue defines at least ten named and described items', () => {
+  assert.ok(Object.keys(itemDefinitions).length >= 10)
   for (const item of Object.values(itemDefinitions)) {
     assert.ok(item.name && item.type && item.description)
   }

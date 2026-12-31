@@ -1,7 +1,9 @@
-import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn } from './villageMap.js'
-import { enemyById, forestEnemyAt } from './enemies.js'
+import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance } from './villageMap.js'
+import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
-import { decodeQuests, recordVictory } from './quests.js'
+import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, caveQuestId } from './quests.js'
+
+import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 export const levelCap = 10
@@ -11,7 +13,7 @@ const starterEquipment = () => ({ weapon: 'wooden-sword', armour: null, shield: 
 const equipmentBonus = (equipment, stat) => equipmentSlots.reduce((total, slot) => total + (itemDefinitions[equipment[slot]]?.[stat] ?? 0), 0)
 export const attackDamage = (level, equipment = starterEquipment()) => 2 + (level - 1) + equipmentBonus(equipment, 'attack')
 export const defence = equipment => equipmentBonus(equipment, 'defence')
-const retaliation = (s, enemy) => Math.max(1, enemy.damage - defence(s.equipment))
+const retaliation = (s, enemy) => Math.max(1, enemy.damage + (enraged(enemy, s.enemy) ? enemy.rageDamage : 0) - defence(s.equipment))
 export const xpThreshold = level => 10 * level * (level - 1)
 
 function advanceLevel(s) {
@@ -28,7 +30,7 @@ export default {
       version: 2, level: 1, hp: maxHp(1), gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
       inventory: { 'wooden-sword': 1, 'healing-potion': 1 },
-      equipment: starterEquipment(), quests: {}
+      equipment: starterEquipment(), quests: {}, statistics: freshStatistics()
     }
   },
   decode(raw) {
@@ -37,11 +39,11 @@ export default {
       if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) ||
         !nonNegativeInteger(s.gold) || !nonNegativeInteger(s.xp) ||
         !Number.isInteger(s.enemy) || s.enemy < 0 ||
-        !['Village', 'Forest'].includes(s.location) || (s.location === 'Village' && s.enemy !== 0)) return null
+        !Object.hasOwn(regionRows, s.location) || (s.location === 'Village' && s.enemy !== 0)) return null
       // Older version 1 and 2 saves only recorded the goblin's remaining health.
       const enemyId = Object.hasOwn(s, 'enemyId') ? s.enemyId : s.enemy ? 'goblin' : null
       const enemy = enemyById(enemyId)
-      if (s.enemy ? !enemy || s.enemy > enemy.maxHp : enemyId !== null) return null
+      if (s.enemy ? !enemy || s.enemy > enemy.maxHp || !regionEncounters[s.location]?.some(site => site.enemyId === enemyId) : enemyId !== null) return null
       const game = { ...this.fresh(), hp: s.hp, gold: s.gold, xp: s.xp, enemy: s.enemy, enemyId, location: s.location }
       const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= levelCap
       const validPosition = s.position && nonNegativeInteger(s.position.x) && nonNegativeInteger(s.position.y)
@@ -69,6 +71,13 @@ export default {
       }
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
+      if (Object.hasOwn(s, 'statistics')) {
+        const statistics = decodeStatistics(s.statistics)
+        if (!statistics) return null
+        game.statistics = statistics
+      }
+      if ((game.location === 'Cave' || Object.hasOwn(game.quests, caveQuestId)) && !caveUnlocked(game)) return null
+      if (game.enemyId === 'goblin-chieftain' && bossDefeated(game)) return null
       // Defeated saves from earlier releases recover without changing earned rewards.
       if (!game.hp) this.rest(game)
       return { game, migrated: s.version === 1 }
@@ -89,13 +98,15 @@ export default {
     const x = start.x + dx, y = start.y + dy
     if (!regionTileAt(s.location, x, y)?.walkable) return false
     s.position = { x, y }
+    increment(s, 'steps')
     return true
   },
   encounterAt(s) {
     if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
-    if (s.location !== 'Forest') return undefined
+    if (s.location === 'Cave' && !caveUnlocked(s)) return undefined
     const { x, y } = regionDisplayPosition(s.location, s.position)
-    return forestEnemyAt(x, y)
+    const enemy = enemyAt(s.location, x, y)
+    return enemy?.id === 'goblin-chieftain' && bossDefeated(s) ? undefined : enemy
   },
   canExplore(s) {
     return s.hp > 0 && !s.enemy && !!this.encounterAt(s)
@@ -104,17 +115,26 @@ export default {
     if (!this.canExplore(s)) return
     const enemy = this.encounterAt(s)
     s.position = s.location === 'Village' ? { x: 0, y: 0 } : regionDisplayPosition(s.location, s.position)
-    s.location = 'Forest'
+    if (s.location === 'Village') s.location = 'Forest'
     s.enemyId = enemy.id
     s.enemy = enemy.maxHp
   },
+  canEnterCave(s) {
+    return s.hp > 0 && !s.enemy && atCaveEntrance(s) && caveUnlocked(s)
+  },
+  enterCave(s) {
+    if (!this.canEnterCave(s)) return
+    s.location = 'Cave'
+    s.position = { x: 0, y: 0 }
+  },
   canLeave(s) {
-    return s.location === 'Forest' && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
+    return (s.location === 'Forest' || s.location === 'Cave') && s.hp > 0 && !s.enemy && atRegionGate(s.location, s.position)
   },
   leave(s) {
     if (!this.canLeave(s)) return
-    s.location = 'Village'
-    s.position = { x: 0, y: 0 }
+    const leavingCave = s.location === 'Cave'
+    s.location = leavingCave ? 'Forest' : 'Village'
+    s.position = leavingCave ? { ...caveEntrance } : { x: 0, y: 0 }
   },
   attack(s) {
     const enemy = combatEnemy(s)
@@ -129,16 +149,17 @@ export default {
       for (const [id, quantity] of Object.entries(enemy.rewards.loot)) {
         if (addItem(s.inventory, id, quantity)) gainedItems[id] = quantity
       }
+      increment(s, 'victories')
       recordVictory(s, enemy.id, gainedItems)
       advanceLevel(s)
     }
-    if (!s.hp) this.rest(s)
+    if (!s.hp) { increment(s, 'defeats'); this.rest(s) }
   },
   defend(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
     s.hp = Math.max(0, s.hp - Math.ceil(retaliation(s, enemy) / 2))
-    if (!s.hp) this.rest(s)
+    if (!s.hp) { increment(s, 'defeats'); this.rest(s) }
   },
   canUsePotion(s) {
     const quantity = s.inventory['healing-potion']
@@ -150,7 +171,7 @@ export default {
     const enemy = combatEnemy(s)
     s.hp = Math.min(maxHp(s.level), s.hp + itemDefinitions['healing-potion'].heal)
     if (enemy) s.hp = Math.max(0, s.hp - retaliation(s, enemy))
-    if (!s.hp) this.rest(s)
+    if (!s.hp) { increment(s, 'defeats'); this.rest(s) }
   },
   flee(s) {
     if (!combatEnemy(s)) return

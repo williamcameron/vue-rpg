@@ -1,6 +1,6 @@
 # Oakwood Chronicles
 
-A local-only fantasy RPG built with Vue 3 and Vite. Explore the forest, battle five enemy types, take on three starter quests by talking to villagers, earn gold and experience, and recover in Oakwood Village. Progress is saved in browser localStorage; no account or backend is needed. The in-game About page explains controls and current features.
+A local-only fantasy RPG built with Vue 3 and Vite. The v0.6 playable adventure includes Oakwood Village, Whispering Forest and Goblin Cave; eight enemy types, four quests including three starter quests, eleven items and ten levels. Defeat the cave chieftain to complete the first adventure. Progress is saved in browser localStorage; no account or backend is needed. The in-game About page explains controls and current features.
 
 Use Node.js 22 (22.13 or later).
 
@@ -39,6 +39,12 @@ npm run build
 ```
 
 Unit tests use Node.js's built-in test runner and require no browser. GitHub Actions runs lint, unit tests and the production build on pull requests and manual dispatches. Superseded runs are cancelled.
+
+### Playable adventure verification
+
+The fresh-save journey test in `tests/cave.test.js` walks legal map routes, completes the three starter quests, buys and equips gear with earned gold, unlocks Goblin Cave, beats the chieftain, reloads progress, claims the one-time reward and reaches level 5 without a defeat. The existing combat, economy and save tests cover edge cases. Sound is opt-in; animation respects the browser's reduced-motion setting. The first playable adventure is ready for the master deployment once PR checks pass.
+
+The pixel sprites in `src/assets/sprites.svg` are original artwork created for Oakwood Chronicles; no third-party sprite packs or external audio files are used. Combat sound effects are short generated noise bursts.
 
 ### Static hosting
 

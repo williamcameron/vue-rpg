@@ -1,61 +1,70 @@
 <template>
-  <figure class="village-map" :class="{ 'forest-map': location === 'Forest' }">
+  <figure class="village-map" :class="{ 'forest-map': location === 'Forest', 'cave-map': location === 'Cave' }">
     <div class="map-top">
-      <strong>{{ location === 'Village' ? 'Oakwood Village' : 'Whispering Forest' }} map</strong>
-      <span class="map-mode"><span v-if="enemy" aria-hidden="true">{{ enemy.icon }} </span>{{ enemy ? enemy.name : 'Exploration' }}</span>
+      <strong>{{ regionNames[location] }} map</strong>
+      <span class="map-mode">{{ enemy ? enemy.name : 'Exploration' }}</span>
     </div>
     <div class="tile-grid" aria-hidden="true"
          :style="{ gridTemplateColumns: 'repeat(' + rows[0].length + ', minmax(0, 1fr))' }">
       <template v-for="(row, y) in rows" :key="y">
         <div v-for="(tile, x) in row" :key="x" class="tile"
-             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': x === 0 && y === 0 }]" :title="tileTitle(tile, x, y)">
-          <span v-if="tiles[tile].icon" class="terrain-icon">{{ tiles[tile].icon }}</span>
+             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': isGate(x, y) }]" :title="tileTitle(tile, x, y)">
+          <PixelSprite v-if="terrainSprites[tile]" :name="terrainSprites[tile]" class="terrain-icon" />
           <span v-if="npcAt(x, y)" class="npc-marker">!</span>
-          <span v-if="enemyAt(x, y)" class="encounter-marker">{{ enemyAt(x, y).icon }}</span>
-          <span v-if="x === 0 && y === 0" class="gate-marker">⇄</span>
-          <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker">◆</span>
+          <span v-if="enemyAt(x, y)" class="encounter-marker"><PixelSprite :name="enemyAt(x, y).id" /></span>
+          <span v-if="isGate(x, y)" class="gate-marker">⇄</span>
+          <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker"><PixelSprite name="player" /></span>
         </div>
       </template>
     </div>
     <figcaption>
       <div class="map-legend">
-        <span><i class="legend-player">◆</i> You</span>
+        <span><i class="legend-player"><PixelSprite name="player" /></i> You</span>
         <span><i class="gate-legend">⇄</i> Gate</span>
         <span v-if="location === 'Village'"><i class="npc-legend">!</i> Villager</span>
         <span v-else><i class="encounter-legend">⚔</i> Enemy sites</span>
         <span><i class="legend-path"></i> Path</span>
-        <span><i class="legend-grass"></i> Grass</span>
-        <span v-if="location === 'Village'"><i class="legend-structure">🏠</i> Buildings</span>
-        <span><i class="legend-structure">🌳</i> Trees</span>
-        <span v-if="location === 'Village'"><i class="legend-structure">⛲</i> Well</span>
+        <span v-if="location !== 'Cave'"><i class="legend-grass"></i> Grass</span>
+        <span v-if="location === 'Village'"><i class="legend-structure"><PixelSprite name="cottage" /></i> Buildings</span>
+        <span v-if="location !== 'Cave'"><i class="legend-structure"><PixelSprite name="tree" /></i> Trees</span>
+        <span v-else><i class="legend-structure"><PixelSprite name="rock" /></i> Cave walls</span>
+        <span v-if="location === 'Village'"><i class="legend-structure"><PixelSprite name="well" /></i> Well</span>
       </div>
       <p class="map-caption">Your location: tile ({{ displayPosition.x }}, {{ displayPosition.y }}). The region gate is at tile (0, 0).</p>
-      <p v-if="location === 'Forest'" class="map-caption">Encounter sites: {{ encounterSites }}</p>
+      <p v-if="location === 'Forest'" class="map-caption">Goblin Cave entrance: ({{ caveEntrance.x }}, {{ caveEntrance.y }}) · {{ caveUnlocked ? 'Unlocked' : 'Locked' }}.</p>
+      <p v-if="location !== 'Village'" class="map-caption">Encounter sites: {{ encounterSites }}</p>
       <p v-if="positionAdjusted" class="map-caption">Saved position is not on a walkable tile; showing the entrance without changing your save.</p>
     </figcaption>
   </figure>
 </template>
 
 <script>
-import { regionRows, villageTiles, regionDisplayPosition, villageNpcs } from '../villageMap.js'
-import { enemyById, forestEncounters, forestEnemyAt } from '../enemies.js'
+import { regionRows, villageTiles, regionDisplayPosition, villageNpcs, regionNames, caveEntrance } from '../villageMap.js'
+import { enemyById, regionEncounters, enemyAt } from '../enemies.js'
+import PixelSprite from './PixelSprite.vue'
 
 export default {
   name: 'VillageMap',
-  props: { position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
-  data() { return { tiles: villageTiles } },
+  components: { PixelSprite },
+  props: { caveUnlocked: Boolean, bossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
+  data() { return { tiles: villageTiles, regionNames, caveEntrance, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
   methods: {
     npcAt(x, y) { return this.location === 'Village' ? villageNpcs.find(npc => npc.x === x && npc.y === y) : undefined },
-    enemyAt(x, y) { return this.location === 'Forest' ? forestEnemyAt(x, y) : undefined },
+    enemyAt(x, y) {
+      const enemy = enemyAt(this.location, x, y)
+      return this.bossDefeated && enemy?.id === 'goblin-chieftain' ? undefined : enemy
+    },
+    isGate(x, y) { return (x === 0 && y === 0) || (this.location === 'Forest' && x === caveEntrance.x && y === caveEntrance.y) },
     tileTitle(tile, x, y) {
       const enemy = this.enemyAt(x, y)
+      if (this.location === 'Forest' && x === caveEntrance.x && y === caveEntrance.y) return 'Goblin Cave entrance'
       if (x === 0 && y === 0) return enemy ? 'Region gate · ' + enemy.name : 'Region gate'
       return enemy?.name ?? this.npcAt(x, y)?.name ?? this.tiles[tile].label
     }
   },
   computed: {
     rows() { return regionRows[this.location] },
-    encounterSites() { return forestEncounters.map(site => enemyById(site.enemyId).name + ' (' + site.x + ', ' + site.y + ')').join(' · ') },
+    encounterSites() { return (regionEncounters[this.location] ?? []).filter(site => !this.bossDefeated || site.enemyId !== 'goblin-chieftain').map(site => enemyById(site.enemyId).name + ' (' + site.x + ', ' + site.y + ')').join(' · ') },
     displayPosition() { return regionDisplayPosition(this.location, this.position) },
     positionAdjusted() { return this.displayPosition !== this.position }
   }
@@ -74,7 +83,11 @@ export default {
 .terrain-tree { background: radial-gradient(ellipse at bottom, #223e2c 0 50%, #376044 80%); }
 .terrain-building { background: linear-gradient(150deg, #817458, #514d3e); box-shadow: inset 0 0 0 1px #b5a27a; }
 .terrain-well { background: radial-gradient(circle, #7c9aa0 0 35%, #465b52 36% 54%, #597b45 55%); }
-.terrain-icon { font-size: clamp(.9rem, 3vw, 1.85rem); line-height: 1; filter: drop-shadow(0 2px 1px #16211980); }
+.terrain-icon { width: 85%; height: 85%; filter: drop-shadow(0 2px 1px #16211980); }
+.cave-map { background: #26222e; }
+.cave-map .tile-grid { background: #342e3a; border-color: #7c7085; }
+.cave-map .terrain-path { background: repeating-linear-gradient(90deg, #69616a 0 8px, #777078 8px 12px); }
+.terrain-rock { background: #433d49; }
 .player-marker { display: grid; place-items: center; width: 68%; height: 68%; border-radius: 50%; border: 2px solid #fff0b0; background: #233228; color: #ffe09a; font-size: clamp(.7rem, 2.5vw, 1.35rem); box-shadow: 0 0 0 2px #253328, 0 2px 4px #162119; }
 .npc-marker, .npc-legend { background: #f5d784; color: #2a2314; border-radius: 50%; font-weight: 800; }
 .npc-marker { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 15px; height: 15px; font-size: 11px; line-height: 1; box-shadow: 0 1px 3px #162119; }

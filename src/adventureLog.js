@@ -1,11 +1,12 @@
-import { enemyById } from './enemies.js'
+import { enemyById, enraged } from './enemies.js'
 import { itemDefinitions } from './items.js'
+import { regionNames } from './villageMap.js'
 
 export function describeAction(action, before, after) {
   if (action === 'explore' && after.enemy > before.enemy) {
-    return 'A ' + enemyById(after.enemyId).name.toLowerCase() + ' appeared in Whispering Forest.'
+    return 'A ' + enemyById(after.enemyId).name.toLowerCase() + ' appeared in ' + regionNames[after.location] + '.'
   }
-  if (['attack', 'defend', 'potion'].includes(action) && before.enemy && before.location === 'Forest' && after.location === 'Village') {
+  if (['attack', 'defend', 'potion'].includes(action) && before.enemy && before.location !== 'Village' && after.location === 'Village') {
     return 'You were defeated and recovered in Oakwood Village. Health restored; no encounter rewards.'
   }
   if (action === 'attack' && after.enemy < before.enemy) {
@@ -18,7 +19,9 @@ export function describeAction(action, before, after) {
       const levelUp = after.level > before.level ? ` Level up! Reached level ${after.level}.` : ''
       return `${enemyById(before.enemyId).name} defeated! +${after.gold - before.gold} gold, +${after.xp - before.xp} XP${loot}.${levelUp}`
     }
-    return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.`
+    const enemy = enemyById(before.enemyId)
+    const rage = !enraged(enemy, before.enemy) && enraged(enemy, after.enemy) ? ' The chieftain is enraged!' : ''
+    return `You dealt ${before.enemy - after.enemy} damage and took ${before.hp - after.hp} damage.${rage}`
   }
   if (action === 'defend' && after.hp < before.hp) {
     return `You defended and took ${before.hp - after.hp} damage.`
@@ -29,7 +32,8 @@ export function describeAction(action, before, after) {
       : `You used a healing potion and recovered ${after.hp - before.hp} health.`
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
-  if (action === 'leave' && before.location === 'Forest' && after.location === 'Village') return 'Returned to Oakwood Village through the gate.'
+  if (action === 'enterCave' && after.location === 'Cave' && before.location !== 'Cave') return 'Entered Goblin Cave.'
+  if (action === 'leave' && before.location !== after.location) return 'Returned to ' + regionNames[after.location] + ' through the gate.'
   if (action === 'healAtInn' && after.hp > before.hp) return `Restored ${after.hp - before.hp} health at the inn for ${before.gold - after.gold} gold.`
   if (action === 'rest') return 'Rested in Oakwood Village. Health restored.'
   return null

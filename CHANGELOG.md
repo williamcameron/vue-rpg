@@ -2,6 +2,10 @@
 
 ## 2026-12-31
 
+- Add Goblin Cave, a progression-gated region with cave bats, goblin guards and a one-time, enraging chieftain boss; a new quest and medal reward persist across reloads ([#106](https://github.com/williamcameron/vue-rpg/issues/106), [#107](https://github.com/williamcameron/vue-rpg/issues/107)).
+- Replace world and encounter emoji placeholders with original pixel sprites, add opt-in combat sound effects and reduced-motion-aware animations, improve keyboard focus flow and touch controls, and display persistent statistics and derived achievements ([#108](https://github.com/williamcameron/vue-rpg/issues/108)–[#111](https://github.com/williamcameron/vue-rpg/issues/111)).
+- Prepare v0.6 first playable adventure: verify a fresh character can complete all quests, afford combat equipment, defeat the boss, reload safely and reach level five ([#112](https://github.com/williamcameron/vue-rpg/issues/112)).
+
 - Give nearby villagers contextual quest dialogue and choices for accepting quests, delivering items and claiming rewards. Expand the journal to three starter quests with Wolf watch and A sturdy shell, keeping existing Forest supplies saves compatible (roadmap [#104](https://github.com/williamcameron/vue-rpg/issues/104), [#105](https://github.com/williamcameron/vue-rpg/issues/105)).
 
 - Add persistent quest acceptance, kill/collection/delivery objectives, completion and one-time reward claims, with a Forest supplies demonstration in the quest journal (roadmap [#103](https://github.com/williamcameron/vue-rpg/issues/103)).
