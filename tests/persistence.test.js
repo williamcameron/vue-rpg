@@ -338,3 +338,38 @@ test('inn saves payment and restored health together and does not charge twice o
   assert.equal(restored.act('healAtInn'), null)
   assert.equal(writes.length, 2)
 })
+
+test('quest progress, delivery and claim persist with their corresponding gold and inventory changes', () => {
+  const id = 'forest-supplies'
+  const start = { ...rules.fresh(), position: { x: 2, y: 2 } }
+  const { data, writes, storage } = fixture([[key, JSON.stringify(start)]])
+  const session = createGameState(() => storage)
+  assert.equal(session.questAction('accept', id), 'Quest accepted: Forest supplies.')
+  assert.deepEqual(writes, [backupKey, key])
+  session.act('rest')
+  session.act('explore')
+  session.act('attack'); session.act('attack'); session.act('attack')
+  const saved = JSON.parse(data.get(key))
+  assert.deepEqual(saved.quests[id].progress, [1, 0, 0])
+  const restored = createGameState(() => storage)
+  assert.equal(restored.questAction('accept', id), null)
+  assert.deepEqual(restored.state.game.quests[id].progress, [1, 0, 0])
+  const ready = { ...saved, location: 'Village', position: { x: 6, y: 4 },
+    inventory: { ...saved.inventory, 'moss-gel': 1 }, quests: { [id]: { progress: [1, 1, 0], claimed: false } } }
+  const deliveryFixture = fixture([[key, JSON.stringify(ready)]])
+  const delivery = createGameState(() => deliveryFixture.storage)
+  assert.equal(delivery.questAction('deliver', id, 2), 'Delivered moss gel.')
+  const delivered = JSON.parse(deliveryFixture.data.get(key))
+  assert.deepEqual(delivered.quests[id].progress, [1, 1, 1])
+  assert.equal(delivered.inventory['moss-gel'], 0)
+  assert.equal(delivery.questAction('deliver', id, 2), null)
+  assert.deepEqual(deliveryFixture.writes, [backupKey, key])
+  const claimFixture = fixture([[key, JSON.stringify({ ...delivered, position: { x: 2, y: 2 } })]])
+  const claim = createGameState(() => claimFixture.storage)
+  assert.equal(claim.questAction('claim', id), 'Quest claimed: Forest supplies. +6 gold.')
+  const after = createGameState(() => claimFixture.storage)
+  assert.equal(after.state.game.gold, delivered.gold + 6)
+  assert.equal(after.state.game.quests[id].claimed, true)
+  assert.equal(after.questAction('claim', id), null)
+  assert.deepEqual(claimFixture.writes, [backupKey, key])
+})

@@ -1,0 +1,105 @@
+import { removeItem } from './items.js'
+import { villageNpcs, canTalkToNpc } from './villageMap.js'
+
+export const questDefinitions = {
+  'forest-supplies': {
+    title: 'Forest supplies', giver: 'elder', rewardGold: 6,
+    description: 'Help Elder Mira make the forest safer and bring supplies to Merchant Bram.',
+    objectives: [
+      { type: 'kill', target: 'goblin', quantity: 1, label: 'Defeat a goblin' },
+      { type: 'collect', target: 'moss-gel', quantity: 1, label: 'Collect moss gel from a slime' },
+      { type: 'deliver', target: 'moss-gel', quantity: 1, npc: 'merchant', label: 'Deliver moss gel to Merchant Bram' }
+    ]
+  }
+}
+
+const definition = id => typeof id === 'string' && Object.hasOwn(questDefinitions, id) ? questDefinitions[id] : null
+const nearNpc = (game, id) => canTalkToNpc(game, villageNpcs.find(npc => npc.id === id))
+const isComplete = (quest, state) => quest.objectives.every((objective, index) => state.progress[index] === objective.quantity)
+
+export function questStatus(game, id) {
+  const quest = definition(id)
+  if (!quest) return null
+  const state = game.quests[id]
+  if (!state) return 'Available'
+  if (state.claimed) return 'Claimed'
+  return isComplete(quest, state) ? 'Complete' : 'In progress'
+}
+
+export function canAcceptQuest(game, id) {
+  const quest = definition(id)
+  return !!quest && questStatus(game, id) === 'Available' && nearNpc(game, quest.giver)
+}
+
+export function acceptQuest(game, id) {
+  if (!canAcceptQuest(game, id)) return false
+  game.quests[id] = { progress: definition(id).objectives.map(() => 0), claimed: false }
+  return true
+}
+
+// Only actual victories and successfully added loot count; accepting later is not retroactive.
+export function recordVictory(game, enemyId, gainedItems) {
+  for (const id of Object.keys(game.quests)) {
+    if (questStatus(game, id) !== 'In progress') continue
+    const quest = definition(id)
+    const state = game.quests[id]
+    quest.objectives.forEach((objective, index) => {
+      const gained = objective.type === 'kill' && objective.target === enemyId ? 1
+        : objective.type === 'collect' ? gainedItems[objective.target] ?? 0 : 0
+      state.progress[index] = Math.min(objective.quantity, state.progress[index] + gained)
+    })
+  }
+}
+
+export function canDeliverQuest(game, id, index) {
+  const quest = definition(id)
+  if (!quest || !Number.isSafeInteger(index) || questStatus(game, id) !== 'In progress') return false
+  const objective = quest.objectives[index]
+  const progress = game.quests[id].progress
+  if (objective?.type !== 'deliver' || progress[index] !== 0 || !nearNpc(game, objective.npc) ||
+    !quest.objectives.slice(0, index).every((prior, i) => progress[i] === prior.quantity)) return false
+  const owned = game.inventory[objective.target]
+  const reserved = Object.values(game.equipment).includes(objective.target) ? 1 : 0
+  return Number.isSafeInteger(owned) && owned - reserved >= objective.quantity
+}
+
+export function deliverQuest(game, id, index) {
+  if (!canDeliverQuest(game, id, index)) return false
+  const objective = definition(id).objectives[index]
+  if (!removeItem(game.inventory, objective.target, objective.quantity)) return false
+  game.quests[id].progress[index] = objective.quantity
+  return true
+}
+
+export function canClaimQuest(game, id) {
+  const quest = definition(id)
+  return !!quest && questStatus(game, id) === 'Complete' && nearNpc(game, quest.giver) &&
+    Number.isSafeInteger(game.gold) && game.gold >= 0 && quest.rewardGold <= Number.MAX_SAFE_INTEGER - game.gold
+}
+
+export function claimQuest(game, id) {
+  if (!canClaimQuest(game, id)) return false
+  game.gold += definition(id).rewardGold
+  game.quests[id].claimed = true
+  return true
+}
+
+// Absent quest state is handled by the caller for older saves. Explicit state must be valid.
+export function decodeQuests(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const quests = {}
+  for (const [id, state] of Object.entries(raw)) {
+    const quest = definition(id)
+    if (!quest || !state || typeof state.claimed !== 'boolean' || !Array.isArray(state.progress) ||
+      state.progress.length !== quest.objectives.length) return null
+    for (const [index, objective] of quest.objectives.entries()) {
+      const count = state.progress[index]
+      if (!Number.isSafeInteger(count) || count < 0 || count > objective.quantity) return null
+      if (objective.type === 'deliver' && count !== 0 &&
+        (count !== objective.quantity || !quest.objectives.slice(0, index).every((prior, i) => state.progress[i] === prior.quantity))) return null
+    }
+    if (state.claimed && !isComplete(quest, state)) return null
+    quests[id] = { progress: [...state.progress], claimed: state.claimed }
+  }
+  return quests
+}

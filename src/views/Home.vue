@@ -105,6 +105,21 @@
       </section>
 
       <aside class="side-panel">
+        <section class="kit" aria-labelledby="quests-heading">
+          <h2 id="quests-heading">Quests</h2>
+          <article v-for="(quest, id) in questDefinitions" :key="id" class="quest">
+            <div class="world-heading"><h3>{{ quest.title }}</h3><span class="location-tag">{{ questStatus(id) }}</span></div>
+            <p class="muted">{{ quest.description }} Reward: {{ quest.rewardGold }} gold.</p>
+            <ul class="quest-objectives">
+              <li v-for="(objective, index) in quest.objectives" :key="index">
+                <span>{{ objective.label }}</span><strong>{{ game.quests[id]?.progress[index] ?? 0 }}/{{ objective.quantity }}</strong>
+                <button v-if="objective.type === 'deliver' && questStatus(id) === 'In progress' && (game.quests[id]?.progress[index] ?? 0) < objective.quantity" class="secondary" :disabled="!canDeliver(id, index)" @click="questAction('deliver', id, index)">Deliver</button>
+              </li>
+            </ul>
+            <button v-if="questStatus(id) === 'Available'" class="secondary" :disabled="!canAccept(id)" @click="questAction('accept', id)">Accept near {{ npcName(quest.giver) }}</button>
+            <button v-else-if="questStatus(id) === 'Complete'" class="secondary" :disabled="!canClaim(id)" @click="questAction('claim', id)">Claim near {{ npcName(quest.giver) }}</button>
+          </article>
+        </section>
         <section class="log-panel" aria-labelledby="log-heading">
           <h2 id="log-heading">Adventure log</h2>
           <p class="muted">Recent actions · not saved</p>
@@ -164,12 +179,13 @@ import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue, villageInn } from '../villageMap.js'
 import { merchantPrices, canVisitMerchant, tradeTotal } from '../merchant.js'
+import { questDefinitions, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest } from '../quests.js'
 
 export default {
   name: 'home',
   components: { VillageMap },
   data() {
-    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost }
+    return { session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', dialogue: '', villagers: villageNpcs, itemDefinitions, equipmentSlots, merchantPrices, tradeMessage: '', villageInn, innHealingCost, questDefinitions }
   },
   computed: {
     game() { return this.session.game },
@@ -195,6 +211,12 @@ export default {
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    questStatus(id) { return questStatus(this.game, id) },
+    npcName(id) { return this.villagers.find(npc => npc.id === id)?.name },
+    canAccept(id) { return canAcceptQuest(this.game, id) },
+    canDeliver(id, index) { return canDeliverQuest(this.game, id, index) },
+    canClaim(id) { return canClaimQuest(this.game, id) },
+    questAction(action, id, index) { this.record(gameState.questAction(action, id, index)) },
     canTrade(action, id) { return tradeTotal(this.game, action, id) !== null },
     tradeItem(action, id) {
       this.tradeMessage = gameState.trade(action, id) ?? 'Trade unavailable.'
@@ -340,6 +362,12 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .villagers { margin: 0 0 18px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: #15251e; }
 .villagers h3 { margin: 0 0 6px; font-family: Georgia, serif; color: #e9d39d; }
 .villagers .muted { margin: 0; }
+ .quest h3 { margin: 8px 0 0; font-size: 1rem; color: #e9d39d; }
+.quest-objectives { list-style: none; padding: 0; margin: 12px 0; }
+.quest-objectives li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.quest-objectives li span { flex: 1 1 140px; }
+.quest-objectives strong { color: #e9d39d; }
+.quest-objectives button { flex-basis: 100%; }
 .shop-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .shop-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .shop-list li > div:first-child { min-width: 0; flex: 1 1 190px; }

@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+- Add persistent quest acceptance, kill/collection/delivery objectives, completion and one-time reward claims, with a Forest supplies demonstration in the quest journal (roadmap [#103](https://github.com/williamcameron/vue-rpg/issues/103)).
+
 - Add village inn healing for 3 gold without moving the player, retaining free gate recovery and validating location, health and funds (roadmap [#102](https://github.com/williamcameron/vue-rpg/issues/102)).
 
 - Open Merchant Bram’s village shop with gold-priced gear and potions, sellable loot, protected equipped items and validated persistent transactions (roadmap [#101](https://github.com/williamcameron/vue-rpg/issues/101)).

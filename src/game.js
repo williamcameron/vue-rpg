@@ -1,6 +1,7 @@
 import { regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn } from './villageMap.js'
 import { enemyById, forestEnemyAt } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
+import { decodeQuests, recordVictory } from './quests.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
 export const levelCap = 10
@@ -27,7 +28,7 @@ export default {
       version: 2, level: 1, hp: maxHp(1), gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
       inventory: { 'wooden-sword': 1, 'healing-potion': 1 },
-      equipment: starterEquipment()
+      equipment: starterEquipment(), quests: {}
     }
   },
   decode(raw) {
@@ -61,6 +62,11 @@ export default {
           !equipmentSlots.every(slot => Object.hasOwn(s.equipment, slot) && validEquipmentChoice(game.inventory, slot, s.equipment[slot]))) return null
         for (const slot of equipmentSlots) game.equipment[slot] = s.equipment[slot]
       } else if (!game.inventory['wooden-sword']) game.equipment.weapon = null
+      if (Object.hasOwn(s, 'quests')) {
+        const quests = decodeQuests(s.quests)
+        if (quests === null) return null
+        game.quests = quests
+      }
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
       // Defeated saves from earlier releases recover without changing earned rewards.
@@ -119,7 +125,11 @@ export default {
       s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + enemy.rewards.xp)
-      for (const [id, quantity] of Object.entries(enemy.rewards.loot)) addItem(s.inventory, id, quantity)
+      const gainedItems = {}
+      for (const [id, quantity] of Object.entries(enemy.rewards.loot)) {
+        if (addItem(s.inventory, id, quantity)) gainedItems[id] = quantity
+      }
+      recordVictory(s, enemy.id, gainedItems)
       advanceLevel(s)
     }
     if (!s.hp) this.rest(s)

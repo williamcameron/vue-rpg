@@ -20,6 +20,7 @@
     <section>
       <h2>Your character</h2>
       <p>The adventure dashboard displays health, level, gold and experience. Your starter inventory contains a wooden sword and healing potion. Items of the same type stack, and the inventory shows each item's quantity, category and description. Equip one owned item in each weapon, armour, shield or accessory slot outside combat. Equipment changes attack or defence; each hit deals at least one damage after defence. The starter sword begins equipped, and goblins drop a stronger iron sword. Walk next to Merchant Bram’s workshop to buy potions and gear or sell surplus items for gold. Prices are displayed before each one-item trade. Material loot is sell-only; unequip gear before selling your last copy. Reach level 2 at 20 total XP, level 3 at 60 and level 4 at 120; each next level costs 20 × your current level in XP. Excess XP carries forward, up to level 10 (900 total XP). Every level adds 2 maximum health and 1 attack damage while preserving any missing health. The dashboard shows your progress, and the adventure log announces level gains. XP continues to accumulate at the level cap.</p>
+      <p>Accept Forest supplies near Elder Mira. After accepting, defeat a goblin and collect moss gel from a slime, then deliver the gel near Merchant Bram. Return to Mira to claim 6 gold. Quest progress saves automatically; a completed quest can be claimed only once.</p>
       <p>The adventure log displays your ten most recent actions during your current visit. It is not saved.</p>
     </section>
     <section>
