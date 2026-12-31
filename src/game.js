@@ -2,13 +2,23 @@ import { regionTileAt, regionDisplayPosition, atRegionGate } from './villageMap.
 import { enemyById, forestEnemyAt } from './enemies.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
-const maxHp = 20
+export const levelCap = 10
+export const maxHp = level => 20 + 2 * (level - 1)
+export const attackDamage = level => 3 + (level - 1)
+export const xpThreshold = level => 10 * level * (level - 1)
+
+function advanceLevel(s) {
+  const previousLevel = s.level
+  while (s.level < levelCap && s.xp >= xpThreshold(s.level + 1)) s.level++
+  // Keep the same amount of missing health; zero-health saves still need recovery.
+  if (s.hp > 0) s.hp += maxHp(s.level) - maxHp(previousLevel)
+}
 const combatEnemy = s => s.hp > 0 && s.enemy > 0 ? enemyById(s.enemyId) : undefined
 
 export default {
   fresh() {
     return {
-      version: 2, level: 1, hp: maxHp, gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
+      version: 2, level: 1, hp: maxHp(1), gold: 0, xp: 0, enemy: 0, enemyId: null, location: 'Village',
       position: { x: 0, y: 0 },
       inventory: { 'wooden-sword': 1, 'healing-potion': 1 }
     }
@@ -16,7 +26,7 @@ export default {
   decode(raw) {
     try {
       const s = JSON.parse(raw)
-      if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) || s.hp > maxHp ||
+      if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) ||
         !nonNegativeInteger(s.gold) || !nonNegativeInteger(s.xp) ||
         !Number.isInteger(s.enemy) || s.enemy < 0 ||
         !['Village', 'Forest'].includes(s.location) || (s.location === 'Village' && s.enemy !== 0)) return null
@@ -25,16 +35,19 @@ export default {
       const enemy = enemyById(enemyId)
       if (s.enemy ? !enemy || s.enemy > enemy.maxHp : enemyId !== null) return null
       const game = { ...this.fresh(), hp: s.hp, gold: s.gold, xp: s.xp, enemy: s.enemy, enemyId, location: s.location }
-      const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= 10
+      const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= levelCap
       const validPosition = s.position && nonNegativeInteger(s.position.x) && nonNegativeInteger(s.position.y)
       const validInventory = Object.keys(game.inventory).every(item => nonNegativeInteger(s.inventory?.[item]))
       // Version 1 fields were optional; version 2 requires them.
       if (s.version === 2 && (!validLevel || !validPosition || !validInventory)) return null
       if (validLevel) game.level = s.level
+      if (game.hp > maxHp(game.level)) return null
       if (validPosition) game.position = { x: s.position.x, y: s.position.y }
       for (const item of Object.keys(game.inventory)) {
         if (nonNegativeInteger(s.inventory?.[item])) game.inventory[item] = s.inventory[item]
       }
+      // Earlier saves kept total XP but did not level up. Apply earned levels on load.
+      advanceLevel(game)
       // Defeated saves from earlier releases recover without changing earned rewards.
       if (!game.hp) this.rest(game)
       return { game, migrated: s.version === 1 }
@@ -80,13 +93,14 @@ export default {
   attack(s) {
     const enemy = combatEnemy(s)
     if (!enemy) return
-    s.enemy = Math.max(0, s.enemy - 3)
+    s.enemy = Math.max(0, s.enemy - attackDamage(s.level))
     if (s.enemy) s.hp = Math.max(0, s.hp - enemy.damage)
     else {
       s.enemyId = null
       s.gold = Math.min(Number.MAX_SAFE_INTEGER, s.gold + enemy.rewards.gold)
       s.xp = Math.min(Number.MAX_SAFE_INTEGER, s.xp + enemy.rewards.xp)
       s.inventory['healing-potion'] = Math.min(Number.MAX_SAFE_INTEGER, s.inventory['healing-potion'] + enemy.rewards.potions)
+      advanceLevel(s)
     }
     if (!s.hp) this.rest(s)
   },
@@ -97,12 +111,12 @@ export default {
     if (!s.hp) this.rest(s)
   },
   canUsePotion(s) {
-    return !!combatEnemy(s) && s.hp < maxHp && s.inventory['healing-potion'] > 0
+    return !!combatEnemy(s) && s.hp < maxHp(s.level) && s.inventory['healing-potion'] > 0
   },
   potion(s) {
     if (!this.canUsePotion(s)) return
     s.inventory['healing-potion']--
-    s.hp = Math.max(0, Math.min(maxHp, s.hp + 8) - enemyById(s.enemyId).damage)
+    s.hp = Math.max(0, Math.min(maxHp(s.level), s.hp + 8) - enemyById(s.enemyId).damage)
     if (!s.hp) this.rest(s)
   },
   flee(s) {
@@ -115,6 +129,6 @@ export default {
     s.position = { x: 0, y: 0 }
     s.enemy = 0
     s.enemyId = null
-    s.hp = maxHp
+    s.hp = maxHp(s.level)
   }
 }

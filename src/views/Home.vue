@@ -11,12 +11,13 @@
     <section class="stats" aria-label="Character statistics">
       <div class="stat">
         <span>Health</span>
-        <strong>{{ game.hp }} <small>/ 20</small></strong>
-        <progress :value="game.hp" max="20" aria-label="Health"></progress>
+        <strong>{{ game.hp }} <small>/ {{ maximumHealth }}</small></strong>
+        <progress :value="game.hp" :max="maximumHealth" aria-label="Health"></progress>
       </div>
       <div class="stat">
         <span>Level</span>
         <strong>{{ game.level }}</strong>
+        <small>Attack: {{ playerAttack }}</small>
       </div>
       <div class="stat">
         <span>Gold</span>
@@ -25,6 +26,11 @@
       <div class="stat">
         <span>Experience</span>
         <strong>{{ game.xp }} <small>XP</small></strong>
+        <template v-if="nextLevelXp !== null">
+          <progress :value="Math.max(0, game.xp - levelStartXp)" :max="nextLevelXp - levelStartXp" aria-label="Experience towards next level"></progress>
+          <small>{{ nextLevelXp - game.xp }} XP to level {{ game.level + 1 }}</small>
+        </template>
+        <small v-else>Max level reached</small>
       </div>
     </section>
 
@@ -121,7 +127,7 @@
 
 <script>
 import { gameState } from '../gameState.js'
-import rules from '../game.js'
+import rules, { levelCap, maxHp, attackDamage, xpThreshold } from '../game.js'
 import { enemyById } from '../enemies.js'
 import VillageMap from '../components/VillageMap.vue'
 import { villageNpcs, canTalkToNpc, villageDialogue } from '../villageMap.js'
@@ -134,6 +140,10 @@ export default {
   },
   computed: {
     game() { return this.session.game },
+    maximumHealth() { return maxHp(this.game.level) },
+    playerAttack() { return attackDamage(this.game.level) },
+    levelStartXp() { return xpThreshold(this.game.level) },
+    nextLevelXp() { return this.game.level < levelCap ? xpThreshold(this.game.level + 1) : null },
     saveStatus() { return this.session.saveStatus },
     activeEnemy() { return this.game.enemy ? enemyById(this.game.enemyId) : null },
     availableEnemy() { return rules.encounterAt(this.game) },

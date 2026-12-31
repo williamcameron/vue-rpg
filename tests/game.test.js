@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import rules from '../src/game.js'
+import rules, { levelCap, maxHp, attackDamage, xpThreshold } from '../src/game.js'
 import { describeAction } from '../src/adventureLog.js'
 import { enemyTypes, enemyById, forestEncounters, forestEnemyAt } from '../src/enemies.js'
 import { regionTileAt } from '../src/villageMap.js'
@@ -250,7 +250,7 @@ test('previously defeated version 1 and 2 saves recover with earned progress int
   for (const version of [1, 2]) {
     const decoded = rules.decode(JSON.stringify({ ...s, version })).game
     assert.deepEqual(decoded, {
-      ...s, version: 2, hp: 20, location: 'Village', enemy: 0, enemyId: null, position: { x: 0, y: 0 }
+      ...s, version: 2, level: 2, hp: 22, location: 'Village', enemy: 0, enemyId: null, position: { x: 0, y: 0 }
     })
   }
 })
@@ -289,4 +289,58 @@ test('loot stacks respect the safe integer inventory limit and log actual gains'
   assert.equal(s.inventory['healing-potion'], Number.MAX_SAFE_INTEGER)
   assert.equal(describeAction('attack', before, s), 'Thorn wisp defeated! +4 gold, +6 XP.')
   assert.deepEqual(rules.load(JSON.stringify(s)), s)
+})
+
+test('level thresholds, stats and carryover are consistent at boundaries', () => {
+  assert.deepEqual([1, 2, 3, 4, levelCap].map(xpThreshold), [0, 20, 60, 120, 900])
+  assert.deepEqual([19, 20, 59, 60, 899, 900].map(xp =>
+    rules.load(JSON.stringify({ ...rules.fresh(), xp })).level), [1, 2, 2, 3, 9, 10])
+  assert.equal(maxHp(1), 20)
+  assert.equal(maxHp(3), 24)
+  assert.equal(attackDamage(3), 5)
+  const s = { ...rules.fresh(), hp: 12, xp: 18 }
+  rules.explore(s)
+  rules.attack(s); rules.attack(s)
+  const before = structuredClone(s)
+  rules.attack(s)
+  assert.deepEqual([s.level, s.xp, s.hp], [2, 23, 10])
+  assert.equal(describeAction('attack', before, s), 'Goblin defeated! +3 gold, +5 XP. Level up! Reached level 2.')
+  assert.equal(s.xp - xpThreshold(s.level), 3)
+  rules.explore(s)
+  rules.attack(s)
+  assert.equal(s.enemy, 5)
+  rules.potion(s)
+  assert.equal(s.hp, 14)
+  rules.rest(s)
+  assert.equal(s.hp, 22)
+  assert.deepEqual(rules.load(JSON.stringify(s)), s)
+})
+
+test('old saves can gain multiple earned levels without losing XP or repeatedly granting health', () => {
+  const old = { ...rules.fresh(), xp: 127, hp: 15, gold: 63 }
+  for (const version of [1, 2]) {
+    const loaded = rules.load(JSON.stringify({ ...old, version }))
+    assert.deepEqual([loaded.level, loaded.xp, loaded.hp, loaded.gold], [4, 127, 21, 63])
+    assert.deepEqual(rules.load(JSON.stringify(loaded)), loaded)
+  }
+  assert.equal(rules.decode(JSON.stringify({ ...old, hp: 21 })), null)
+  const existing = { ...rules.fresh(), level: 2, hp: 22, xp: 23 }
+  assert.deepEqual(rules.load(JSON.stringify(existing)), existing)
+  const capped = rules.load(JSON.stringify({ ...old, xp: Number.MAX_SAFE_INTEGER }))
+  assert.deepEqual([capped.level, capped.hp, capped.xp], [levelCap, 33, Number.MAX_SAFE_INTEGER])
+  rules.rest(capped)
+  rules.explore(capped)
+  rules.attack(capped)
+  assert.equal(capped.level, levelCap)
+  assert.equal(capped.xp, Number.MAX_SAFE_INTEGER)
+  assert.equal(capped.hp, maxHp(levelCap))
+  assert.ok(rules.decode(JSON.stringify(capped)))
+})
+
+test('victory reconciles multiple earned thresholds and preserves excess XP', () => {
+  const s = { ...rules.fresh(), xp: 119, location: 'Forest', position: { x: 7, y: 5 } }
+  rules.explore(s)
+  while (s.enemy) rules.attack(s)
+  assert.deepEqual([s.level, s.xp, s.hp], [4, 129, 20])
+  assert.equal(s.xp - xpThreshold(s.level), 9)
 })

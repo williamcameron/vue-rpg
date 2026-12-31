@@ -7,18 +7,18 @@
       <p>In Oakwood Village or Whispering Forest, focus the map movement area and use arrow keys or WASD, or tap the direction buttons. Trees, buildings and the well block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
       <ol>
         <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter to encounter a goblin with 9 health. After battle, walk to marked enemy sites to encounter goblins, moss slimes, wild wolves, thorn wisps and stone beetles.</li>
-        <li><strong>Attack:</strong> deal 3 damage. Surviving enemies strike back according to their type; check their remaining health before attacking again.</li>
+        <li><strong>Attack:</strong> deal 3 damage at level 1, increasing by 1 per level. Surviving enemies strike back according to their type; check their remaining health before attacking again.</li>
         <li><strong>Defend:</strong> take half the enemy's normal damage, rounded up, for this turn.</li>
         <li><strong>Use healing potion:</strong> while injured, spend one potion to restore up to 8 health before the enemy strikes.</li>
         <li><strong>Flee:</strong> end the encounter without rewards and resume exploring from your current tile.</li>
         <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return without restoring health. You cannot travel through the gate during combat.</li>
-        <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to 20.</li>
+        <li><strong>Return &amp; rest:</strong> return to the village, end the encounter and restore your health to its current maximum.</li>
       </ol>
-      <p>Each victory earns the enemy’s displayed gold and XP rewards once. Thorn wisps and stone beetles also drop one healing potion. If defeated, you automatically return to Oakwood Village with 20 health, keeping previously earned gold, XP and inventory but earning no encounter rewards. Visit a marked encounter tile to begin another battle.</p>
+      <p>Each victory earns the enemy’s displayed gold and XP rewards once. Thorn wisps and stone beetles also drop one healing potion. If defeated, you automatically return to Oakwood Village with full health, keeping previously earned gold, XP and inventory but earning no encounter rewards. Visit a marked encounter tile to begin another battle.</p>
     </section>
     <section>
       <h2>Your character</h2>
-      <p>The adventure dashboard displays health, level, gold and experience. Your starter inventory contains a wooden sword and healing potion. Levelling is planned for a later release.</p>
+      <p>The adventure dashboard displays health, level, gold and experience. Your starter inventory contains a wooden sword and healing potion. Reach level 2 at 20 total XP, level 3 at 60 and level 4 at 120; each next level costs 20 × your current level in XP. Excess XP carries forward, up to level 10 (900 total XP). Every level adds 2 maximum health and 1 attack damage while preserving any missing health. The dashboard shows your progress, and the adventure log announces level gains. XP continues to accumulate at the level cap.</p>
       <p>The adventure log displays your ten most recent actions during your current visit. It is not saved.</p>
     </section>
     <section>
