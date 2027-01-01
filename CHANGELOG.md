@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Distinguish locked onward gates with a padlock, explicit visible status and descriptive tooltip; preserve usable gates, quest markers, and map collision rules ([#168](https://github.com/williamcameron/vue-rpg/issues/168)).
+
 - Confirm actions that immediately forfeit active expeditions, prevent defeated players from starting a challenge, and explain recovery without altering existing rules or saves ([#163](https://github.com/williamcameron/vue-rpg/issues/163), [#166](https://github.com/williamcameron/vue-rpg/issues/166)).
 - Streamline the game design, roadmap and contributor documentation; link to the live backlog and authoritative gameplay definitions ([#160](https://github.com/williamcameron/vue-rpg/issues/160)).
 

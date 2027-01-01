@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue, forestRows, regionTileAt, regionDisplayPosition, atRegionGate, movementDirection } from '../src/villageMap.js'
+import { villageRows, villageTiles, villageTileAt, villageDisplayPosition, villageNpcs, canTalkToNpc, villageDialogue, forestRows, regionTileAt, regionDisplayPosition, atRegionGate, movementDirection, onwardGate, caveEntrance, ironpeakEntrance, citadelEntrance } from '../src/villageMap.js'
 
 test('village layout is rectangular, has known terrain and a walkable spawn', () => {
   assert.equal(villageRows.length, 6)
@@ -121,4 +121,23 @@ test('movement keys support both arrow keys and WASD without capturing native ac
   }
   for (const key of ['Tab', 'Enter', ' ', 'Escape', 'q', 'constructor']) assert.equal(movementDirection({ key }), null)
   for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) assert.equal(movementDirection({ key: 'w', [modifier]: true }), null)
+})
+
+
+test('onward gate map metadata reflects only its own region unlock and leaves return gates unaffected', () => {
+  const cases = [
+    ['Forest', caveEntrance, 'Goblin Cave', 'caveUnlocked'],
+    ['Cave', ironpeakEntrance, 'Ironpeak Pass', 'ironpeakUnlocked'],
+    ['Ironpeak', citadelEntrance, 'Dark Citadel', 'citadelUnlocked']
+  ]
+  for (const [region, position, name, key] of cases) {
+    const flags = { caveUnlocked: true, ironpeakUnlocked: true, citadelUnlocked: true, [key]: false }
+    assert.deepEqual(onwardGate(region, flags), { ...position, name, locked: true })
+    assert.equal(regionTileAt(region, position.x, position.y).walkable, true)
+    assert.equal(atRegionGate(region, position), false)
+    assert.equal(atRegionGate(region, { x: 0, y: 0 }), true)
+    flags[key] = true
+    assert.deepEqual(onwardGate(region, flags), { ...position, name, locked: false })
+  }
+  for (const region of ['Village', 'Citadel', 'unknown']) assert.equal(onwardGate(region), null)
 })
