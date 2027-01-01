@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules from '../src/game.js'
-import { questGuidance, worldRegions, objectiveRoute } from '../src/guidance.js'
+import { questGuidance, worldRegions, objectiveRoute, pathToTile, travelRoute } from '../src/guidance.js'
 
 import { acceptQuest, deliverQuest, claimQuest, questStatus } from '../src/quests.js'
 
@@ -108,4 +108,44 @@ test('route suggestions follow real terrain and refuse unrelated, unavailable or
   game.hp = 20
   game.enemy = 4
   assert.equal(objectiveRoute(game, { marker }), null)
+})
+
+test('selected route previews are read-only, then obey actual movement and NPC adjacency', () => {
+  const game = rules.fresh()
+  const marker = { region: 'Village', x: 2, y: 1 }
+  const before = JSON.stringify(game)
+  const path = travelRoute(game, marker)
+  assert.equal(JSON.stringify(game), before)
+  assert.equal(path.length, 2)
+  for (const step of path) {
+    assert.equal(rules.move(game, step.direction), true)
+    assert.deepEqual(game.position, { x: step.x, y: step.y })
+  }
+  assert.deepEqual(travelRoute(game, marker), [])
+  assert.equal(game.enemy, 0)
+  assert.deepEqual(game.quests, rules.fresh().quests)
+})
+
+test('destination travel rejects locked gates, blocked tiles and unavailable movement', () => {
+  const game = rules.fresh()
+  assert.equal(travelRoute(game, { region: 'Village', x: 2, y: 0 }), null)
+  assert.equal(travelRoute(game, { region: 'Village', x: -1, y: 0 }), null)
+  assert.equal(travelRoute(game, { region: 'Forest', x: 0, y: 0 }), null)
+  game.location = 'Forest'
+  const gate = { region: 'Forest', x: 8, y: 5 }
+  assert.ok(pathToTile(game, gate).length)
+  assert.equal(travelRoute(game, gate), null)
+  game.level = 3
+  game.quests['forest-supplies'] = { progress: [1, 1, 1], claimed: true }
+  game.quests['cave-champion'] = { progress: [0], claimed: false }
+  const path = travelRoute(game, gate)
+  assert.ok(path.length)
+  for (const step of path) assert.equal(rules.move(game, step.direction), true)
+  assert.deepEqual(game.position, { x: 8, y: 5 })
+  assert.equal(game.location, 'Forest', 'walking does not enter a gate automatically')
+  game.enemy = 4
+  assert.equal(travelRoute(game, gate), null)
+  game.enemy = 0
+  game.hp = 0
+  assert.equal(travelRoute(game, gate), null)
 })

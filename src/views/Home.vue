@@ -53,8 +53,8 @@
               <span>★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span><strong v-if="routeHint">{{ routeHint.text }}</strong></span>
               <button class="secondary guide-dismiss" aria-label="Hide journey guide" @click="dismissGuide">Hide</button>
             </div>
-            <VillageMap :objective="guidance?.marker" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
-            <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, or tap a direction.' }}</p>
+            <VillageMap :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
+            <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, tap a direction, or select a destination.' }}</p>
             <div v-if="!activeEnemy" class="movement-controls" role="group" aria-label="Move around region">
               <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
                       class="secondary" :class="{ suggested: routeHint?.direction === direction }" :disabled="!game.hp || !!game.enemy" :aria-label="'Move ' + direction" @click="move(direction)">
@@ -194,10 +194,7 @@
             </label>
             <div v-if="guidance" class="next-step" role="status">
               <strong>{{ guidance.title }}</strong>
-              <p>{{ guidance.text }} {{ guidance.progress }}</p>
               <small v-if="guidance.target">{{ guidance.target }}</small>
-              <p v-if="guidance.travel">{{ guidance.travel }}</p>
-              <small v-if="routeHint">{{ routeHint.text }}</small>
               <small v-if="guidance.marker">Map marker: ({{ guidance.marker.x }}, {{ guidance.marker.y }})</small>
             </div>
             <p v-else>Explore freely or track an unfinished quest.</p>
@@ -311,11 +308,11 @@ import { enemyById, enraged, guarded } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
-import { questGuidance, worldRegions, objectiveRoute } from '../guidance.js'
+import { questGuidance, worldRegions, objectiveRoute, travelRoute } from '../guidance.js'
 import { expeditionUnlocked, expeditionTemplates, expeditionDetails, canStartExpedition } from '../expeditions.js'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
-import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection } from '../villageMap.js'
+import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection, onwardGate } from '../villageMap.js'
 import { recipes, craftIssue, craftWarnings } from '../crafting.js'
 import { merchantListings, canVisitMerchant, tradeTotal } from '../merchant.js'
 import { questJournalGroups, questStatus, canAcceptQuest, canDeliverQuest, canClaimQuest, npcConversation, caveUnlocked, caveUnlockHint, bossDefeated, caveQuestId, ironpeakUnlocked, ironpeakUnlockHint, citadelUnlocked, citadelUnlockHint, finalBossDefeated, finalQuestId } from '../quests.js'
@@ -324,8 +321,9 @@ export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
+    return { expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
   },
+  beforeUnmount() { this.stopWalk() },
   computed: {
     game() { return this.session.game },
     canStartChallenge() { return canStartExpedition(this.game) },
@@ -333,6 +331,7 @@ export default {
     expedition() { return expeditionDetails(this.game) },
     nearbyVillagers() { return this.villagers.filter(npc => this.canTalk(npc)) },
     guidance() { return this.preferences.hideGuide ? null : questGuidance(this.game, this.trackedQuest) },
+    travelPath() { return travelRoute(this.game, this.destination) },
     routeHint() { return objectiveRoute(this.game, this.guidance) },
     trackedQuest() { return this.questGroups.active.some(([id]) => id === this.preferences.trackedQuest) ? this.preferences.trackedQuest : '' },
     world() { return worldRegions(this.game) },
@@ -438,13 +437,72 @@ export default {
     equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
     talk(npc) {
+      if (this.destination) { this.stopWalk(); this.movementStatus = 'Route cancelled.' }
       const conversation = npcConversation(this.game, npc.id)
       if (!conversation) return
       this.talkingTo = npc.id
       this.record(conversation.greeting)
       this.$nextTick(() => this.$refs.conversationHeading?.focus())
     },
+    selectDestination(marker) {
+      this.stopWalk()
+      if (!this.game.hp || this.game.enemy) return
+      const path = travelRoute(this.game, marker)
+      const gate = onwardGate(this.game.location, this)
+      if (gate?.locked && marker.x === gate.x && marker.y === gate.y) {
+        this.movementStatus = gate.name + ' entrance is locked.'
+      } else if (!path) {
+        this.movementStatus = 'That destination cannot be reached. Choose another tile.'
+      } else if (!path.length) {
+        this.movementStatus = 'Already at ' + marker.name + '.'
+      } else {
+        this.destination = marker
+        this.movementStatus = 'Route to ' + marker.name + ' (' + marker.x + ', ' + marker.y + ') · ' + path.length + ' steps. Confirm to walk.'
+      }
+    },
+    startWalk() {
+      if (this.walking || !this.travelPath?.length) return
+      this.walking = true
+      this.talkingTo = null
+      this.tradeMessage = ''
+      this.fileMessage = ''
+      this.movementStatus = 'Walking to ' + this.destination.name + '…'
+      this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
+      this.walkStep()
+    },
+    walkStep() {
+      if (!this.walking) return
+      const path = this.travelPath
+      if (!path || (path.length && !gameState.move(path[0].direction))) {
+        this.stopWalk()
+        this.movementStatus = 'Walk stopped. The destination is no longer reachable.'
+        return
+      }
+      if (!this.travelPath?.length) {
+        const name = this.destination.name
+        const arrived = this.travelPath !== null
+        this.stopWalk()
+        this.movementStatus = arrived ? 'Arrived at ' + name + '. Choose an available action or keep exploring.' : 'Walk stopped.'
+        return
+      }
+      this.walkTimer = setTimeout(() => this.walkStep(), 150)
+    },
+    stopWalk() {
+      clearTimeout(this.walkTimer)
+      this.walkTimer = null
+      this.walking = false
+      this.destination = null
+      if (this.$refs.movement?.contains(document.activeElement) && document.activeElement.closest('.travel-actions')) {
+        this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
+      }
+    },
+    cancelWalk() {
+      this.stopWalk()
+      this.movementStatus = 'Route cancelled. Move freely or choose another destination.'
+      this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
+    },
     move(direction) {
+      this.stopWalk()
       this.tradeMessage = ''
       this.fileMessage = ''
       if (gameState.move(direction)) {
@@ -456,6 +514,11 @@ export default {
       }
     },
     handleMovementKey(event) {
+      if (event.key === 'Escape' && this.destination && event.target.tagName !== 'SELECT') {
+        event.preventDefault()
+        this.cancelWalk()
+        return
+      }
       if (!this.game.hp || this.game.enemy || (event.target !== event.currentTarget && !event.target.closest('.movement-controls button'))) return
       const direction = movementDirection(event)
       if (!direction) return
@@ -475,6 +538,7 @@ export default {
       this.$nextTick(() => this.$refs.movement?.focus())
     },
     act(action) {
+      if (this.destination) { this.stopWalk(); this.movementStatus = 'Route cancelled.' }
       const completed = this.finalBossDefeated
       const inCombat = !!this.game.enemy
       const message = gameState.act(action, warning => window.confirm(warning))
@@ -521,6 +585,8 @@ export default {
       const file = event.target.files[0]
       event.target.value = ''
       if (!file) return
+      this.stopWalk()
+      this.movementStatus = ''
       this.fileMessage = ''
       if (file.size > 1024 * 1024) {
         this.fileMessage = 'Choose a save file no larger than 1 MiB.'
@@ -543,6 +609,8 @@ export default {
     },
     reset() {
       if (window.confirm('Reset all adventure progress?')) {
+        this.stopWalk()
+        this.movementStatus = ''
         this.fileMessage = ''
         if (!gameState.reset()) {
           this.fileMessage = gameState.state.saveStatus
@@ -692,7 +760,7 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .stat span { font-size: .72rem; }
 .stat small { font-size: .75rem; }
 .stat progress { margin-top: 4px; height: 6px; }
-.dashboard { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.dashboard { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 .world-column, .side-panel { gap: 10px; }
 .world-content { padding: 10px 14px 14px; }
 .world-content > .world-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -702,7 +770,7 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .map-objective strong { display: block; color: #dce9b6; }
 .guide-dismiss { flex-shrink: 0; padding: 6px 10px; font-size: .8rem; }
 .movement-controls button.suggested { border-color: #f5d784; background: #46533b; color: #fff0b0; }
-.world :deep(.tile-grid) { max-width: 470px; }
+.world :deep(.tile-grid) { max-width: 500px; }
 .movement-help { margin: 6px 14px; }
 .movement-controls { padding-bottom: 4px; }
 .movement-status { margin-bottom: 4px; font-size: .78rem; }

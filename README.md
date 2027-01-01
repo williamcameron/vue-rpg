@@ -30,6 +30,8 @@ Open the local URL printed by Vite. Run `npm run build` to generate the static p
 
 Follow the Journey guide to meet Elder Mira and begin your first quest, or dismiss it to explore freely. The Character and Quest journal panels show equipment and progression. Claim the final regent quest reward to unlock expeditions. Actions that would immediately forfeit an active run require confirmation.
 
+Tap a map tile or choose a named destination from the list to preview a route. Confirm Walk to move one legal step at a time; cancel or use the direction controls at any point. Arriving at a villager, encounter or gate never activates it automatically.
+
 Use Settings & saves to export your adventure before resetting or switching hosting origins.
 
 ## Project information

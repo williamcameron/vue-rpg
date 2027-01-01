@@ -8,17 +8,30 @@
          :style="{ gridTemplateColumns: 'repeat(' + rows[0].length + ', minmax(0, 1fr))' }">
       <template v-for="(row, y) in rows" :key="y">
         <div v-for="(tile, x) in row" :key="x" class="tile"
-             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': isGate(x, y), 'locked-gate': isLockedGate(x, y), 'objective-tile': objective?.region === location && objective.x === x && objective.y === y }]" :title="tileTitle(tile, x, y)">
+             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': isGate(x, y), 'locked-gate': isLockedGate(x, y), 'route-tile': route.some(step => step.x === x && step.y === y), 'destination-tile': destination?.region === location && destination.x === x && destination.y === y, 'selectable-tile': !disabled && !walking, 'objective-tile': objective?.region === location && objective.x === x && objective.y === y }]" :title="tileTitle(tile, x, y)" @click="selectTile(x, y)">
           <PixelSprite v-if="terrainSprites[tile]" :name="terrainSprites[tile]" class="terrain-icon" />
           <span v-if="npcAt(x, y)" class="npc-marker">!</span>
           <span v-if="enemyAt(x, y)" class="encounter-marker"><PixelSprite :name="enemyAt(x, y).id" /></span>
           <span v-if="isGate(x, y)" class="gate-marker" :class="{ locked: isLockedGate(x, y) }">{{ isLockedGate(x, y) ? '🔒' : '⇄' }}</span>
           <span v-if="objective?.region === location && objective.x === x && objective.y === y" class="objective-marker">★</span>
-          <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker"><PixelSprite name="player" /></span>
+          <span v-if="route.some(step => step.x === x && step.y === y)" class="route-dot"></span>
+          <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker" :class="{ stepping: animate && walking }"><PixelSprite name="player" /></span>
         </div>
       </template>
     </div>
     <figcaption>
+      <div v-if="!disabled" class="travel-controls">
+        <label>Destination
+          <select :disabled="walking" @change="chooseTile">
+            <option value="">Choose a tile or tap the map</option>
+            <option v-for="option in destinations" :key="option.key" :value="option.key">{{ option.label }}</option>
+          </select>
+        </label>
+        <div v-if="destination" class="travel-actions">
+          <button v-if="!walking" @click="$emit('walk')">Walk {{ route.length }} {{ route.length === 1 ? 'step' : 'steps' }}</button>
+          <button class="cancel" @click="$emit('cancel')">{{ walking ? 'Stop walking' : 'Cancel route' }}</button>
+        </div>
+      </div>
       <p v-if="nextGate" class="map-caption gate-status" :class="{ locked: nextGate.locked }">
         {{ nextGate.name }} entrance: ({{ nextGate.x }}, {{ nextGate.y }}) · {{ nextGate.locked ? 'Locked' : 'Unlocked' }}
       </p>
@@ -28,6 +41,7 @@
         <span><i class="gate-legend">⇄</i> Open gate</span>
         <span v-if="nextGate"><i class="gate-legend locked">🔒</i> Locked gate</span>
         <span v-if="objective"><i class="gate-legend">★</i> Objective</span>
+        <span v-if="destination"><i class="route-legend"></i> Selected route</span>
         <span v-if="location === 'Village'"><i class="npc-legend">!</i> Villager</span>
         <span v-else><i class="encounter-legend">⚔</i> Enemy sites</span>
         <span><i class="legend-path"></i> Path</span>
@@ -57,9 +71,20 @@ import PixelSprite from './PixelSprite.vue'
 export default {
   name: 'VillageMap',
   components: { PixelSprite },
-  props: { objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
+  emits: ['select-tile', 'walk', 'cancel'],
+  props: { disabled: Boolean, walking: Boolean, animate: Boolean, route: { type: Array, default: () => [] }, destination: { type: Object, default: null }, objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
   data() { return { tiles: villageTiles, regionNames, villageInn, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
   methods: {
+    selectTile(x, y) {
+      if (!this.disabled && !this.walking) this.$emit('select-tile', { region: this.location, x, y, name: this.tileTitle(this.rows[y][x], x, y) })
+    },
+    chooseTile(event) {
+      const value = event.target.value
+      event.target.value = ''
+      if (!value) return
+      const [x, y] = value.split(',').map(Number)
+      this.selectTile(x, y)
+    },
     npcAt(x, y) { return this.location === 'Village' ? villageNpcs.find(npc => npc.x === x && npc.y === y) : undefined },
     enemyAt(x, y) {
       const enemy = enemyAt(this.location, x, y)
@@ -78,6 +103,12 @@ export default {
   },
   computed: {
     rows() { return regionRows[this.location] },
+    destinations() {
+      return this.rows.flatMap((row, y) => [...row].flatMap((tile, x) =>
+        this.tiles[tile].walkable || this.npcAt(x, y)
+          ? [{ key: x + ',' + y, label: this.tileTitle(tile, x, y) + ' (' + x + ', ' + y + ')' }]
+          : []))
+    },
     nextGate() { return onwardGate(this.location, this) },
     npcSites() { return villageNpcs.map(npc => npc.name + ' (' + npc.x + ', ' + npc.y + ')').join(' · ') },
     encounterSites() { return (regionEncounters[this.location] ?? []).filter(site => !this.defeatedBoss(site.enemyId)).map(site => enemyById(site.enemyId).name + ' (' + site.x + ', ' + site.y + ')').join(' · ') },
@@ -154,4 +185,23 @@ export default {
 .objective-tile { outline: 2px solid #fff0a4; outline-offset: -3px; }
 .objective-marker { position: absolute; top: 1px; left: 1px; z-index: 3; background: #f2d17e; color: #2a2314; font-size: 14px; line-height: 1; padding: 2px; border-radius: 3px; }
 .map-details summary { padding: 8px 0; color: #e9d39d; font-size: .8rem; cursor: pointer; min-height: 44px; }
+.tile-grid { padding: 5px; border: 4px solid #101b1a; outline: 1px solid #82906c; box-shadow: 0 4px 0 #0b1716; background-clip: padding-box; }
+.tile { image-rendering: pixelated; }
+.selectable-tile { cursor: pointer; }
+.selectable-tile:hover { outline: 2px solid #fff; outline-offset: -2px; }
+.terrain-grass { background-image: radial-gradient(ellipse at 25% 69%, #a5bf6d80 0 5%, transparent 6%), radial-gradient(ellipse at 72% 23%, #92b36c90 0 6%, transparent 7%), linear-gradient(145deg, #577c48, #3f643b); }
+.terrain-tree, .terrain-rock, .terrain-battlement { border-bottom: 3px solid #18251f66; }
+.route-legend { background: #fff6c1; border: 2px solid #29382f; }
+.route-dot { position: absolute; width: 24%; aspect-ratio: 1; border-radius: 50%; background: #fff6c1; border: 2px solid #29382f; z-index: 1; }
+.destination-tile { outline: 3px dashed #fff; outline-offset: -4px; }
+.stepping { animation: footstep 150ms ease-out; }
+@keyframes footstep { from { transform: translateY(3px); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .stepping { animation: none; } }
+.travel-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.travel-controls label { display: grid; flex: 1 1 180px; min-width: 0; gap: 3px; font-size: .8rem; color: #e9d39d; }
+.travel-controls select, .travel-actions button { min-height: 44px; border: 1px solid #70856b; border-radius: 5px; font: inherit; padding: 6px 9px; }
+.travel-controls select { min-width: 0; width: 100%; background: #24382e; color: #f1f4e8; }
+.travel-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.travel-actions button { background: #dce9b6; color: #14221a; font-weight: 700; cursor: pointer; }
+.travel-actions .cancel { background: #24382e; color: #f1f4e8; }
 </style>
