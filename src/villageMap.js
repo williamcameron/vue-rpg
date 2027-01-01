@@ -65,6 +65,14 @@ export function atCitadelEntrance(game) {
   return game.location === 'Ironpeak' && x === citadelEntrance.x && y === citadelEntrance.y
 }
 
+// UI metadata for the next region; the actual gate rules remain in game.js.
+export function onwardGate(location, { caveUnlocked, ironpeakUnlocked, citadelUnlocked } = {}) {
+  if (location === 'Forest') return { ...caveEntrance, name: regionNames.Cave, locked: !caveUnlocked }
+  if (location === 'Cave') return { ...ironpeakEntrance, name: regionNames.Ironpeak, locked: !ironpeakUnlocked }
+  if (location === 'Ironpeak') return { ...citadelEntrance, name: regionNames.Citadel, locked: !citadelUnlocked }
+  return null
+}
+
 export const villageTiles = {
   p: { kind: 'path', label: 'Path', icon: '', walkable: true },
   g: { kind: 'grass', label: 'Grass', icon: '', walkable: true },

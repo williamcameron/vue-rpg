@@ -8,21 +8,25 @@
          :style="{ gridTemplateColumns: 'repeat(' + rows[0].length + ', minmax(0, 1fr))' }">
       <template v-for="(row, y) in rows" :key="y">
         <div v-for="(tile, x) in row" :key="x" class="tile"
-             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': isGate(x, y), 'objective-tile': objective?.region === location && objective.x === x && objective.y === y }]" :title="tileTitle(tile, x, y)">
+             :class="['terrain-' + tiles[tile].kind, { 'gate-tile': isGate(x, y), 'locked-gate': isLockedGate(x, y), 'objective-tile': objective?.region === location && objective.x === x && objective.y === y }]" :title="tileTitle(tile, x, y)">
           <PixelSprite v-if="terrainSprites[tile]" :name="terrainSprites[tile]" class="terrain-icon" />
           <span v-if="npcAt(x, y)" class="npc-marker">!</span>
           <span v-if="enemyAt(x, y)" class="encounter-marker"><PixelSprite :name="enemyAt(x, y).id" /></span>
-          <span v-if="isGate(x, y)" class="gate-marker">⇄</span>
+          <span v-if="isGate(x, y)" class="gate-marker" :class="{ locked: isLockedGate(x, y) }">{{ isLockedGate(x, y) ? '🔒' : '⇄' }}</span>
           <span v-if="objective?.region === location && objective.x === x && objective.y === y" class="objective-marker">★</span>
           <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker"><PixelSprite name="player" /></span>
         </div>
       </template>
     </div>
     <figcaption>
+      <p v-if="nextGate" class="map-caption gate-status" :class="{ locked: nextGate.locked }">
+        {{ nextGate.name }} entrance: ({{ nextGate.x }}, {{ nextGate.y }}) · {{ nextGate.locked ? 'Locked' : 'Unlocked' }}
+      </p>
       <details class="map-details"><summary>Map legend &amp; coordinates</summary>
       <div class="map-legend">
         <span><i class="legend-player"><PixelSprite name="player" /></i> You</span>
-        <span><i class="gate-legend">⇄</i> Gate</span>
+        <span><i class="gate-legend">⇄</i> Open gate</span>
+        <span v-if="nextGate"><i class="gate-legend locked">🔒</i> Locked gate</span>
         <span v-if="objective"><i class="gate-legend">★</i> Objective</span>
         <span v-if="location === 'Village'"><i class="npc-legend">!</i> Villager</span>
         <span v-else><i class="encounter-legend">⚔</i> Enemy sites</span>
@@ -37,9 +41,6 @@
         <span v-if="location === 'Village'"><i class="legend-structure"><PixelSprite name="well" /></i> Well</span>
       </div>
       <p class="map-caption">Your location: tile ({{ displayPosition.x }}, {{ displayPosition.y }}). The region gate is at tile (0, 0).</p>
-      <p v-if="location === 'Forest'" class="map-caption">Goblin Cave entrance: ({{ caveEntrance.x }}, {{ caveEntrance.y }}) · {{ caveUnlocked ? 'Unlocked' : 'Locked' }}.</p>
-      <p v-if="location === 'Cave'" class="map-caption">Ironpeak Pass entrance: ({{ ironpeakEntrance.x }}, {{ ironpeakEntrance.y }}) · {{ ironpeakUnlocked ? 'Unlocked' : 'Locked' }}.</p>
-      <p v-if="location === 'Ironpeak'" class="map-caption">Dark Citadel entrance: ({{ citadelEntrance.x }}, {{ citadelEntrance.y }}) · {{ citadelUnlocked ? 'Unlocked' : 'Locked' }}.</p>
       <p v-if="location === 'Village'" class="map-caption">Villagers: {{ npcSites }} · Inn ({{ villageInn.x }}, {{ villageInn.y }})</p>
       <p v-if="location !== 'Village'" class="map-caption">Encounter sites: {{ encounterSites }}</p>
       <p v-if="positionAdjusted" class="map-caption">Saved position is not on a walkable tile; showing the entrance without changing your save.</p>
@@ -49,7 +50,7 @@
 </template>
 
 <script>
-import { regionRows, villageTiles, regionDisplayPosition, villageNpcs, villageInn, regionNames, caveEntrance, ironpeakEntrance, citadelEntrance } from '../villageMap.js'
+import { regionRows, villageTiles, regionDisplayPosition, villageNpcs, villageInn, regionNames, onwardGate } from '../villageMap.js'
 import { enemyById, regionEncounters, enemyAt } from '../enemies.js'
 import PixelSprite from './PixelSprite.vue'
 
@@ -57,7 +58,7 @@ export default {
   name: 'VillageMap',
   components: { PixelSprite },
   props: { objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
-  data() { return { tiles: villageTiles, regionNames, villageInn, caveEntrance, ironpeakEntrance, citadelEntrance, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
+  data() { return { tiles: villageTiles, regionNames, villageInn, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
   methods: {
     npcAt(x, y) { return this.location === 'Village' ? villageNpcs.find(npc => npc.x === x && npc.y === y) : undefined },
     enemyAt(x, y) {
@@ -65,18 +66,19 @@ export default {
       return this.defeatedBoss(enemy?.id) ? undefined : enemy
     },
     defeatedBoss(id) { return (this.bossDefeated && id === 'goblin-chieftain') || (this.finalBossDefeated && id === 'citadel-regent') },
-    isGate(x, y) { return (x === 0 && y === 0) || (this.location === 'Forest' && x === caveEntrance.x && y === caveEntrance.y) || (this.location === 'Cave' && x === ironpeakEntrance.x && y === ironpeakEntrance.y) || (this.location === 'Ironpeak' && x === citadelEntrance.x && y === citadelEntrance.y) },
+    isOnwardGate(x, y) { return this.nextGate?.x === x && this.nextGate?.y === y },
+    isGate(x, y) { return (x === 0 && y === 0) || this.isOnwardGate(x, y) },
+    isLockedGate(x, y) { return this.isOnwardGate(x, y) && this.nextGate.locked },
     tileTitle(tile, x, y) {
       const enemy = this.enemyAt(x, y)
-      if (this.location === 'Forest' && x === caveEntrance.x && y === caveEntrance.y) return 'Goblin Cave entrance'
-      if (this.location === 'Cave' && x === ironpeakEntrance.x && y === ironpeakEntrance.y) return 'Ironpeak Pass entrance'
-      if (this.location === 'Ironpeak' && x === citadelEntrance.x && y === citadelEntrance.y) return 'Dark Citadel entrance'
+      if (this.isOnwardGate(x, y)) return this.nextGate.name + ' entrance · ' + (this.nextGate.locked ? 'Locked' : 'Unlocked')
       if (x === 0 && y === 0) return enemy ? 'Region gate · ' + enemy.name : 'Region gate'
       return enemy?.name ?? this.npcAt(x, y)?.name ?? this.tiles[tile].label
     }
   },
   computed: {
     rows() { return regionRows[this.location] },
+    nextGate() { return onwardGate(this.location, this) },
     npcSites() { return villageNpcs.map(npc => npc.name + ' (' + npc.x + ', ' + npc.y + ')').join(' · ') },
     encounterSites() { return (regionEncounters[this.location] ?? []).filter(site => !this.defeatedBoss(site.enemyId)).map(site => enemyById(site.enemyId).name + ' (' + site.x + ', ' + site.y + ')').join(' · ') },
     displayPosition() { return regionDisplayPosition(this.location, this.position) },
@@ -120,8 +122,14 @@ export default {
 .forest-map { background: #102219; }
 .forest-map .terrain-grass { background: radial-gradient(circle at 65% 65%, #63884d 0 9%, transparent 10%), linear-gradient(145deg, #435f38, #2e4c32); }
 .gate-tile { box-shadow: inset 0 0 0 2px #f5d784; }
+.locked-gate { box-shadow: inset 0 0 0 2px #f5ae96; }
 .gate-marker, .gate-legend { background: #243d41; color: #f5d784; border: 1px solid #f5d784; }
 .gate-marker { position: absolute; z-index: 1; top: 1px; right: 1px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; font-size: 11px; line-height: 1; }
+.gate-marker.locked, .gate-legend.locked { background: #592f30; border-color: #ffc6ae; color: #fff0e4; }
+.gate-marker.locked { z-index: 3; }
+.objective-tile .gate-marker.locked { top: auto; bottom: 1px; }
+.gate-status { text-align: center; }
+.gate-status.locked { color: #ffc6ae; }
 .encounter-marker, .encounter-legend { background: #533b32; color: #ffe1b0; border: 1px solid #ffc77d; }
 .encounter-marker { position: absolute; bottom: 1px; left: 1px; z-index: 1; display: grid; place-items: center; width: clamp(15px, 3vw, 25px); aspect-ratio: 1; border-radius: 4px; font-size: clamp(11px, 2vw, 18px); line-height: 1; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px; font-size: .78rem; color: #e4eee4; }
