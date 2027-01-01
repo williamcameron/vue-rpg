@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+- Include a sortable UTC timestamp in downloaded save backup filenames ([#164](https://github.com/williamcameron/vue-rpg/issues/164)).
+
 - Clarify one-turn counter bonuses and report when defending or healing forfeits a prepared counter ([#156](https://github.com/williamcameron/vue-rpg/issues/156)).
 
 ## 2026-12-31

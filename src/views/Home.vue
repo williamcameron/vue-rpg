@@ -501,7 +501,7 @@ export default {
         const url = URL.createObjectURL(new Blob([gameState.exportSave()], { type: 'application/json' }))
         const link = document.createElement('a')
         link.href = url
-        link.download = 'oakwood-chronicles-save.json'
+        link.download = `oakwood-chronicles-save-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}Z.json`
         document.body.appendChild(link)
         try {
           link.click()
