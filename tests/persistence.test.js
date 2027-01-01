@@ -412,3 +412,45 @@ test('quest progress, delivery and claim persist with their corresponding gold a
   assert.equal(after.questAction('claim', id), null)
   assert.deepEqual(claimFixture.writes, [backupKey, key])
 })
+
+test('automatic travel reports a failed save after exactly one in-memory step and manual play can recover', () => {
+  const { data, storage } = fixture([])
+  const session = createGameState(() => storage)
+  assert.equal(session.travelStep('right'), 'moved')
+  assert.equal(session.state.saveWarning, '')
+  const write = storage.setItem
+  storage.setItem = () => { throw Error('quota') }
+  const directions = ['down', 'down', 'right']
+  let result
+  for (const direction of directions) {
+    result = session.travelStep(direction)
+    if (result !== 'moved') break
+  }
+  assert.equal(result, 'unsaved')
+  assert.deepEqual(session.state.game.position, { x: 1, y: 1 })
+  assert.deepEqual(JSON.parse(data.get(key)).position, { x: 1, y: 0 })
+  assert.match(session.state.saveWarning, /storage/i)
+  assert.equal(session.importSave('invalid', () => true), false)
+  assert.match(session.state.saveWarning, /storage/i)
+  assert.deepEqual(JSON.parse(session.exportSave()).position, { x: 1, y: 1 })
+  storage.setItem = write
+  assert.equal(session.move('down'), true)
+  assert.equal(session.state.saveWarning, '')
+  assert.deepEqual(JSON.parse(data.get(key)).position, { x: 1, y: 2 })
+})
+
+test('automatic travel stops on another tab’s save without overwriting it or dismissing the warning', () => {
+  const original = JSON.stringify(rules.fresh())
+  const { data, storage, writes } = fixture([[key, original]])
+  const session = createGameState(() => storage)
+  const external = JSON.stringify({ ...rules.fresh(), gold: 12 })
+  data.set(key, external)
+  assert.equal(session.travelStep('right'), 'unsaved')
+  assert.match(session.state.saveWarning, /changed elsewhere/)
+  assert.equal(session.move('down'), true)
+  assert.equal(data.get(key), external)
+  assert.equal(writes.length, 0)
+  assert.equal(session.importSave(original, () => false), false)
+  assert.match(session.state.saveWarning, /changed elsewhere/)
+  assert.equal(createGameState(() => storage).state.saveWarning, '')
+})

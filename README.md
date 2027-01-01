@@ -32,6 +32,10 @@ Follow the Journey guide to meet Elder Mira and begin your first quest, or dismi
 
 Tap a map tile or choose a named destination from the list to preview a route. Confirm Walk to move one legal step at a time; cancel or use the direction controls at any point. Arriving at a villager, encounter or gate never activates it automatically.
 
+Look for a cyan diamond near the village well to begin The lost lantern, an optional discovery story. Follow its clues to the forest and cave, choose an ending and revisit Discoveries to read the lore. Talking to villagers prioritises actionable quests; locked and completed topics are tucked away.
+
+If a save fails, the playfield warns you and stops automatic travel. Download the current backup before reloading; manual play remains possible.
+
 Use Settings & saves to export your adventure before resetting or switching hosting origins.
 
 ## Project information

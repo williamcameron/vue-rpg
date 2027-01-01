@@ -14,6 +14,7 @@
           <span v-if="enemyAt(x, y)" class="encounter-marker"><PixelSprite :name="enemyAt(x, y).id" /></span>
           <span v-if="isGate(x, y)" class="gate-marker" :class="{ locked: isLockedGate(x, y) }">{{ isLockedGate(x, y) ? '🔒' : '⇄' }}</span>
           <span v-if="objective?.region === location && objective.x === x && objective.y === y" class="objective-marker">★</span>
+          <span v-if="isClue(x, y)" class="clue-marker">◆</span>
           <span v-if="route.some(step => step.x === x && step.y === y)" class="route-dot"></span>
           <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker" :class="{ stepping: animate && walking }"><PixelSprite name="player" /></span>
         </div>
@@ -40,6 +41,7 @@
         <span><i class="legend-player"><PixelSprite name="player" /></i> You</span>
         <span><i class="gate-legend">⇄</i> Open gate</span>
         <span v-if="nextGate"><i class="gate-legend locked">🔒</i> Locked gate</span>
+        <span v-if="clue?.region === location"><i class="clue-legend">◆</i> Discovery</span>
         <span v-if="objective"><i class="gate-legend">★</i> Objective</span>
         <span v-if="destination"><i class="route-legend"></i> Selected route</span>
         <span v-if="location === 'Village'"><i class="npc-legend">!</i> Villager</span>
@@ -72,7 +74,7 @@ export default {
   name: 'VillageMap',
   components: { PixelSprite },
   emits: ['select-tile', 'walk', 'cancel'],
-  props: { disabled: Boolean, walking: Boolean, animate: Boolean, route: { type: Array, default: () => [] }, destination: { type: Object, default: null }, objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
+  props: { clue: { type: Object, default: null }, disabled: Boolean, walking: Boolean, animate: Boolean, route: { type: Array, default: () => [] }, destination: { type: Object, default: null }, objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
   data() { return { tiles: villageTiles, regionNames, villageInn, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
   methods: {
     selectTile(x, y) {
@@ -94,7 +96,9 @@ export default {
     isOnwardGate(x, y) { return this.nextGate?.x === x && this.nextGate?.y === y },
     isGate(x, y) { return (x === 0 && y === 0) || this.isOnwardGate(x, y) },
     isLockedGate(x, y) { return this.isOnwardGate(x, y) && this.nextGate.locked },
+    isClue(x, y) { return this.clue?.region === this.location && this.clue.x === x && this.clue.y === y },
     tileTitle(tile, x, y) {
+      if (this.isClue(x, y)) return this.clue.name
       const enemy = this.enemyAt(x, y)
       if (this.isOnwardGate(x, y)) return this.nextGate.name + ' entrance · ' + (this.nextGate.locked ? 'Locked' : 'Unlocked')
       if (x === 0 && y === 0) return enemy ? 'Region gate · ' + enemy.name : 'Region gate'
@@ -204,4 +208,6 @@ export default {
 .travel-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .travel-actions button { background: #dce9b6; color: #14221a; font-weight: 700; cursor: pointer; }
 .travel-actions .cancel { background: #24382e; color: #f1f4e8; }
+.clue-marker, .clue-legend { background: #173f43; color: #b7f9ef; border: 1px solid #b7f9ef; }
+.clue-marker { position: absolute; bottom: 1px; right: 1px; z-index: 3; font-size: 11px; line-height: 1; padding: 2px; border-radius: 2px; }
 </style>
