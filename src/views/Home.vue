@@ -172,13 +172,14 @@
             <button v-if="expedition.status === 'complete'" :disabled="!!game.enemy || game.gold > Number.MAX_SAFE_INTEGER - expedition.reward" @click="expeditionAction('claim')">Claim {{ expedition.reward }} gold</button>
             <button class="secondary" :disabled="!!game.enemy" @click="expeditionAction('abandon')">Abandon run</button>
           </div>
+          <p v-if="!game.hp" class="muted" role="status">Return and rest before starting an expedition.</p>
           <details class="quest-group" :open="!expedition || !['active', 'complete'].includes(expedition.status)">
             <summary>Choose a challenge &amp; view records</summary>
             <article v-for="(template, id) in expeditionTemplates" :key="id" class="quest">
               <h3>{{ template.name }}</h3>
               <p class="muted">{{ template.description }} Reward: {{ template.reward }} gold.</p>
               <p v-if="game.expeditions?.records[id]">Completed {{ game.expeditions.records[id].completions }} times · Best: {{ game.expeditions.records[id].bestTurns }} turns</p>
-              <button class="secondary" :disabled="!!game.enemy || ['active', 'complete'].includes(expedition?.status)" @click="expeditionAction('start', id)">Start {{ template.name }}</button>
+              <button class="secondary" :disabled="!canStartChallenge" @click="expeditionAction('start', id)">Start {{ template.name }}</button>
             </article>
           </details>
         </section>
@@ -311,7 +312,7 @@ import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
 import { questGuidance, worldRegions, objectiveRoute } from '../guidance.js'
-import { expeditionUnlocked, expeditionTemplates, expeditionDetails } from '../expeditions.js'
+import { expeditionUnlocked, expeditionTemplates, expeditionDetails, canStartExpedition } from '../expeditions.js'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
 import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection } from '../villageMap.js'
@@ -327,6 +328,7 @@ export default {
   },
   computed: {
     game() { return this.session.game },
+    canStartChallenge() { return canStartExpedition(this.game) },
     expeditionAvailable() { return expeditionUnlocked(this.game) },
     expedition() { return expeditionDetails(this.game) },
     nearbyVillagers() { return this.villagers.filter(npc => this.canTalk(npc)) },
@@ -475,11 +477,12 @@ export default {
     act(action) {
       const completed = this.finalBossDefeated
       const inCombat = !!this.game.enemy
+      const message = gameState.act(action, warning => window.confirm(warning))
+      if (!message) return
       this.tradeMessage = ''
       this.talkingTo = null
       this.movementStatus = ''
       this.fileMessage = ''
-      const message = gameState.act(action)
       this.record(message)
       if (!completed && this.finalBossDefeated) {
         this.showCompletion = true

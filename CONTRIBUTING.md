@@ -4,14 +4,7 @@ Contributions to gameplay, accessibility, bug fixes and documentation are welcom
 
 ## Getting started
 
-Use Node.js 22 (22.13 or later), as specified in `.nvmrc` and `package.json`.
-
-```sh
-git clone https://github.com/williamcameron/vue-rpg.git
-cd vue-rpg
-npm ci
-npm run serve
-```
+Follow the [README setup instructions](README.md#getting-started). Use Node.js 22 as specified in `.nvmrc`.
 
 ## Making a change
 

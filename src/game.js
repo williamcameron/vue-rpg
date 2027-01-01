@@ -3,7 +3,7 @@ import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged, guarded }
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet, citadelUnlocked, finalBossDefeated } from './quests.js'
 
-import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition } from './expeditions.js'
+import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition, expeditionFailureReason } from './expeditions.js'
 import { intentFor, decodeTactics, nextTactics, attackModifier, tacticalRetaliation, intentLabels } from './tactics.js'
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
@@ -262,9 +262,23 @@ export default {
     s.gold -= innHealingCost
     s.hp = maxHp(s.level)
   },
+  expeditionWarning(s, action) {
+    const inCombat = !!combatEnemy(s)
+    if (['attack', 'defend', 'flee'].includes(action) && !inCombat) return null
+    if (action === 'potion' && !this.canUsePotion(s)) return null
+    if (action === 'healAtInn' && !this.canHealAtInn(s)) return null
+    const reason = expeditionFailureReason(s, action, inCombat && ['attack', 'defend', 'potion'].includes(action))
+    if (!reason) return null
+    const detail = {
+      'Fled an encounter.': 'Leaving this encounter',
+      'Used a potion.': 'Using a healing potion',
+      'Rested or used the inn.': action === 'rest' ? 'Returning to rest' : 'Healing at the inn',
+      'Defeated in combat.': 'Returning to rest while defeated',
+      'Exceeded the turn limit.': 'Taking another combat turn'
+    }[reason]
+    return detail + ' will forfeit your active expedition and its reward. Continue?'
+  },
   rest(s) {
-    if (!s.hp) failExpedition(s, 'Defeated in combat.')
-    else if (s.enemy) failExpedition(s, 'Fled an encounter.')
     expeditionAction(s, 'rest')
     s.location = 'Village'
     s.position = { x: 0, y: 0 }

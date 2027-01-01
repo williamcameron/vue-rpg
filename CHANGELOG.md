@@ -2,6 +2,9 @@
 
 ## 2027-01-01
 
+- Confirm actions that immediately forfeit active expeditions, prevent defeated players from starting a challenge, and explain recovery without altering existing rules or saves ([#163](https://github.com/williamcameron/vue-rpg/issues/163), [#166](https://github.com/williamcameron/vue-rpg/issues/166)).
+- Streamline the game design, roadmap and contributor documentation; link to the live backlog and authoritative gameplay definitions ([#160](https://github.com/williamcameron/vue-rpg/issues/160)).
+
 - Include a sortable UTC timestamp in downloaded save backup filenames ([#164](https://github.com/williamcameron/vue-rpg/issues/164)).
 
 - Clarify one-turn counter bonuses and report when defending or healing forfeits a prepared counter ([#156](https://github.com/williamcameron/vue-rpg/issues/156)).

@@ -12,9 +12,13 @@ export const expeditionUnlocked = game => questStatus(game, finalQuestId) === 'C
 const templateFor = id => typeof id === 'string' && Object.hasOwn(expeditionTemplates, id) ? expeditionTemplates[id] : null
 const complete = (run, template) => Object.entries(template.targets).every(([id, count]) => run.progress[id] === count)
 
+export function canStartExpedition(game) {
+  return expeditionUnlocked(game) && game.hp > 0 && !game.enemy && !['active', 'complete'].includes(game.expeditions?.run?.status)
+}
+
 export function startExpedition(game, id) {
   const template = templateFor(id)
-  if (!expeditionUnlocked(game) || !template || !game.hp || game.enemy || ['active', 'complete'].includes(game.expeditions?.run?.status)) return false
+  if (!template || !canStartExpedition(game)) return false
   game.expeditions = {
     records: game.expeditions?.records ?? {},
     run: { id, status: 'active', turns: 0, progress: Object.fromEntries(Object.keys(template.targets).map(id => [id, 0])) }
@@ -45,16 +49,28 @@ export function failExpedition(game, reason) {
   if (active(game)) game.expeditions = { ...game.expeditions, run: { ...game.expeditions.run, status: 'failed', reason } }
 }
 
+// Called only for valid actions. Share the immediate forfeiture rules with the confirmation preview.
+export function expeditionFailureReason(game, action, inCombat = false) {
+  if (!active(game)) return null
+  const template = expeditionTemplates[game.expeditions.run.id]
+  if (action === 'rest' && !game.hp) return 'Defeated in combat.'
+  if (action === 'flee' || (action === 'rest' && game.enemy)) return 'Fled an encounter.'
+  if (action === 'potion' && template.noPotion) return 'Used a potion.'
+  if (['rest', 'healAtInn'].includes(action) && template.noRest) return 'Rested or used the inn.'
+  if (inCombat && template.turnLimit && game.expeditions.run.turns >= template.turnLimit) return 'Exceeded the turn limit.'
+  return null
+}
+
 export function expeditionAction(game, action, inCombat = false) {
   if (!active(game)) return
-  const run = game.expeditions.run, template = expeditionTemplates[run.id]
-  if (action === 'flee') return failExpedition(game, 'Fled an encounter.')
-  if (action === 'potion' && template.noPotion) return failExpedition(game, 'Used a potion.')
-  if (['rest', 'healAtInn'].includes(action) && template.noRest) return failExpedition(game, 'Rested or used the inn.')
+  const reason = expeditionFailureReason(game, action)
+  if (reason) return failExpedition(game, reason)
+  const run = game.expeditions.run
   if (inCombat) {
+    const turnFailure = expeditionFailureReason(game, action, true)
     const turns = Math.min(Number.MAX_SAFE_INTEGER, run.turns + 1)
     game.expeditions = { ...game.expeditions, run: { ...run, turns } }
-    if (template.turnLimit && turns > template.turnLimit) failExpedition(game, 'Exceeded the turn limit.')
+    if (turnFailure) failExpedition(game, turnFailure)
   }
 }
 

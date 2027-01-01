@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import rules, { maxHp, xpThreshold } from '../src/game.js'
 import { createGameState } from '../src/gameState.js'
-import { expeditionTemplates, startExpedition, claimExpedition, abandonExpedition, expeditionUnlocked } from '../src/expeditions.js'
+import { expeditionTemplates, canStartExpedition, startExpedition, claimExpedition, abandonExpedition, expeditionUnlocked } from '../src/expeditions.js'
 import { regionEncounters } from '../src/enemies.js'
 
 const champion = () => {
@@ -148,4 +148,98 @@ test('malformed expedition saves and overflowing claims are rejected; save failu
   const before = session.exportSave()
   assert.equal(session.expeditionAction('claim'), null)
   assert.equal(session.exportSave(), before)
+})
+
+
+test('challenge start availability follows the same eligibility as the start rule, including defeat and recovery', () => {
+  const game = champion()
+  assert.equal(canStartExpedition(rules.fresh()), false)
+  assert.equal(canStartExpedition(game), true)
+  game.hp = 0
+  assert.equal(canStartExpedition(game), false)
+  assert.equal(startExpedition(game, 'hunt'), false)
+  rules.rest(game)
+  assert.equal(canStartExpedition(game), true)
+  place(game, 'frost-wolf')
+  rules.explore(game)
+  assert.equal(canStartExpedition(game), false)
+  rules.flee(game)
+  assert.equal(startExpedition(game, 'hunt'), true)
+  assert.equal(canStartExpedition(game), false)
+  for (const [id, count] of Object.entries(expeditionTemplates.hunt.targets)) {
+    for (let i = 0; i < count; i++) fight(game, id)
+  }
+  assert.equal(canStartExpedition(game), false)
+  assert.equal(claimExpedition(game), true)
+  assert.equal(canStartExpedition(game), true)
+})
+
+test('expedition forfeiture confirmation precedes mutation, log feedback and storage writes', () => {
+  const cases = [
+    ['purity', 'potion', false, /Using a healing potion/, 'Used a potion.'],
+    ['purity', 'potion', true, /Using a healing potion/, 'Used a potion.'],
+    ['gauntlet', 'rest', false, /Returning to rest/, 'Rested or used the inn.'],
+    ['gauntlet', 'healAtInn', false, /Healing at the inn/, 'Rested or used the inn.'],
+    ['hunt', 'flee', true, /Leaving this encounter/, 'Fled an encounter.'],
+    ['hunt', 'rest', true, /Leaving this encounter/, 'Fled an encounter.']
+  ]
+  for (const [id, action, combat, wording, reason] of cases) {
+    const game = champion()
+    assert.equal(startExpedition(game, id), true)
+    game.hp -= 4
+    if (combat) {
+      place(game, 'frost-wolf')
+      rules.explore(game)
+    } else if (action === 'healAtInn') game.position = { x: 5, y: 2 }
+    const { data, create } = fixture(game)
+    const session = create()
+    const before = session.exportSave(), storageBefore = [...data]
+    const warnings = []
+    assert.equal(session.act(action, warning => { warnings.push(warning); return false }), null)
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], wording)
+    assert.match(warnings[0], /forfeit your active expedition and its reward/)
+    assert.equal(session.exportSave(), before)
+    assert.deepEqual([...data], storageBefore)
+    assert.match(session.act(action, warning => { assert.equal(warning, warnings[0]); return true }), /Expedition failed/)
+    assert.equal(session.state.game.expeditions.run.reason, reason)
+    assert.equal(create().state.game.expeditions.run.reason, reason)
+  }
+})
+
+test('allowed, invalid and non-active expedition actions do not request forfeiture confirmation', () => {
+  const game = champion()
+  startExpedition(game, 'purity')
+  const { create } = fixture(game)
+  const session = create()
+  const unexpected = () => assert.fail('unexpected confirmation')
+  assert.equal(session.act('potion', unexpected), null) // full health
+  assert.equal(session.act('flee', unexpected), null) // no encounter
+  assert.equal(session.act('healAtInn', unexpected), null) // not at inn
+  assert.match(session.act('rest', unexpected), /Rested/)
+  assert.equal(session.state.game.expeditions.run.status, 'active')
+  session.expeditionAction('abandon')
+  session.act('rest', unexpected)
+  session.expeditionAction('start', 'hunt')
+  session.act('explore', unexpected)
+  session.act('defend', unexpected)
+  assert.match(session.act('potion', unexpected), /used a healing potion/)
+  assert.equal(session.state.game.expeditions.run.status, 'active')
+  session.act('flee', () => true)
+  session.act('rest', unexpected)
+})
+
+
+test('the next valid combat turn beyond the gauntlet limit also warns and cancellation preserves the turn', () => {
+  const game = champion()
+  startExpedition(game, 'gauntlet')
+  place(game, 'citadel-hound')
+  rules.explore(game)
+  game.expeditions.run.turns = 18
+  const session = fixture(game).create()
+  const before = session.exportSave()
+  assert.equal(session.act('attack', warning => { assert.match(warning, /Taking another combat turn/); return false }), null)
+  assert.equal(session.exportSave(), before)
+  assert.match(session.act('defend', () => true), /Exceeded the turn limit/)
+  assert.equal(session.state.game.expeditions.run.turns, 19)
 })
