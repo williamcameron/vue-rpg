@@ -1,4 +1,4 @@
-import { regionTileAt, regionDisplayPosition, movementOffsets, regionNames, villageNpcs, caveEntrance, ironpeakEntrance, citadelEntrance } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, movementOffsets, regionNames, villageNpcs, caveEntrance, ironpeakEntrance, citadelEntrance, onwardGate } from './villageMap.js'
 import { regionEncounters, enemyById } from './enemies.js'
 import { questDefinitions, questStatus, caveUnlocked, ironpeakUnlocked, citadelUnlocked, caveUnlockHint, ironpeakUnlockHint, citadelUnlockHint, bossDefeated, finalBossDefeated } from './quests.js'
 
@@ -66,27 +66,38 @@ export function questGuidance(game, tracked = '') {
   return { id, title: quest.title, text, progress, target: target.name + ' · ' + regionNames[target.region], travel, marker, gateLocked }
 }
 
-// Read-only shortest walk to the current marker. NPC buildings are not walkable:
-// guide to an adjacent tile instead, using the same collision rules as movement.
-export function objectiveRoute(game, guidance) {
-  const marker = guidance?.marker
+// Read-only shortest legal walk. NPC buildings are approached from an adjacent tile.
+export function pathToTile(game, marker) {
   if (!marker || marker.region !== game.location || !game.hp || game.enemy) return null
-  const npc = game.location === 'Village' && villageNpcs.find(npc => npc.x === marker.x && npc.y === marker.y && npc.name === marker.name)
+  const npc = game.location === 'Village' && villageNpcs.find(npc => npc.x === marker.x && npc.y === marker.y)
+  if (!npc && !regionTileAt(game.location, marker.x, marker.y)?.walkable) return null
   const reached = ({ x, y }) => Math.abs(x - marker.x) + Math.abs(y - marker.y) === (npc ? 1 : 0)
   const start = regionDisplayPosition(game.location, game.position)
-  const queue = [{ ...start, steps: 0, direction: null }]
+  const queue = [{ ...start, path: [] }]
   const visited = new Set([start.x + ',' + start.y])
   for (const point of queue) {
-    if (reached(point)) {
-      if (point.steps) return { direction: point.direction, text: 'Move ' + point.direction + ' · ' + point.steps + (point.steps === 1 ? ' step' : ' steps') + ' to objective' }
-      return { direction: null, text: npc ? 'Talk to ' + npc.name : guidance.gateLocked ? 'Gate locked — meet the requirements first.' : 'At the objective — use an available action.' }
-    }
+    if (reached(point)) return point.path
     for (const [direction, [dx, dy]] of Object.entries(movementOffsets)) {
       const x = point.x + dx, y = point.y + dy, key = x + ',' + y
       if (visited.has(key) || !regionTileAt(game.location, x, y)?.walkable) continue
       visited.add(key)
-      queue.push({ x, y, steps: point.steps + 1, direction: point.direction ?? direction })
+      queue.push({ x, y, path: [...point.path, { x, y, direction }] })
     }
   }
   return null
+}
+
+export function travelRoute(game, marker) {
+  const gate = onwardGate(game.location, { caveUnlocked: caveUnlocked(game), ironpeakUnlocked: ironpeakUnlocked(game), citadelUnlocked: citadelUnlocked(game) })
+  if (gate?.locked && marker?.x === gate.x && marker?.y === gate.y) return null
+  return pathToTile(game, marker)
+}
+
+export function objectiveRoute(game, guidance) {
+  const marker = guidance?.marker
+  const path = pathToTile(game, marker)
+  if (!path) return null
+  if (path.length) return { direction: path[0].direction, text: 'Move ' + path[0].direction + ' · ' + path.length + (path.length === 1 ? ' step' : ' steps') + ' to objective' }
+  const npc = game.location === 'Village' && villageNpcs.find(npc => npc.x === marker.x && npc.y === marker.y)
+  return { direction: null, text: npc ? 'Talk to ' + npc.name : guidance.gateLocked ? 'Gate locked — meet the requirements first.' : 'At the objective — use an available action.' }
 }
