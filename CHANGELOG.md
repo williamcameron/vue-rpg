@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01
+
+- Clarify one-turn counter bonuses and report when defending or healing forfeits a prepared counter ([#156](https://github.com/williamcameron/vue-rpg/issues/156)).
+
 ## 2026-12-31
 
 - Make quest markers actionable with collision-aware one-step guidance, NPC-adjacent routing, a highlighted direction, direct guide dismissal and more honest locked-gate feedback. Compact the playfield further, preserve mobile reading/focus order and prioritise the guided NPC without blocking free exploration ([#148](https://github.com/williamcameron/vue-rpg/issues/148), [#149](https://github.com/williamcameron/vue-rpg/issues/149)).

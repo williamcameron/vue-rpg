@@ -58,7 +58,7 @@ test('persisted intention and counter resume exactly and clear after potion, fle
   const save = reloaded.exportSave()
   assert.equal(reloaded.importSave(save, () => true), true)
   assert.equal(combatPreview(reloaded.state.game).attack, 6)
-  assert.match(reloaded.act('potion'), /healing potion/)
+  assert.match(reloaded.act('potion'), /healing potion.*Prepared counter lost/)
   assert.equal(reloaded.state.game.tactics.counter, false)
   assert.equal(intentFor(reloaded.state.game), 'strike')
   reloaded.act('flee')
@@ -74,4 +74,21 @@ test('old active saves choose the initial intent and malformed tactics are rejec
     assert.equal(rules.decode(JSON.stringify({ ...game, tactics })), null)
   }
   assert.equal(rules.decode(JSON.stringify({ ...rules.fresh(), tactics: { phase: 0, counter: false } })), null)
+})
+
+test('counter feedback explains expiry and valid actions consume it', () => {
+  for (const action of ['attack', 'defend', 'potion']) {
+    const game = wolf()
+    const session = createGameState(() => ({ getItem: () => JSON.stringify(game), setItem: () => {} }))
+    session.act('explore'); session.act('attack')
+    assert.match(session.act('defend'), /if your next combat action is Attack/)
+    const message = session.act(action)
+    if (action === 'attack') {
+      assert.match(message, /defeated/)
+      assert.equal(session.state.game.enemy, 0)
+    } else {
+      assert.match(message, /Prepared counter lost/)
+      assert.equal(session.state.game.tactics.counter, false)
+    }
+  }
 })
