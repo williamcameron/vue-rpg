@@ -76,7 +76,7 @@
             <div v-if="combatIntent" class="intent-preview" role="status">
               <strong>{{ combatIntent.label }}</strong>
               <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: enemy deals {{ combatIntent.potion }}</p>
-              <p v-if="combatIntent.counter">Counter ready: +2 damage on your next Attack; another action loses the bonus.</p>
+              <p v-if="combatIntent.counter">Counter ready: +2 damage if your next combat action is Attack; another action loses the bonus.</p>
             </div>
             <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
             <p v-if="activeEnemy && game.hp" class="muted">
