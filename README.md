@@ -28,15 +28,16 @@ Open the local URL printed by Vite. Run `npm run build` to generate the static p
 
 ## Playing
 
-Follow the Journey guide to meet Elder Mira and begin your first quest, or dismiss it to explore freely. The Character and Quest journal panels show equipment and progression. Claim the final regent quest reward to unlock expeditions.
+Follow the Journey guide to meet Elder Mira and begin your first quest, or dismiss it to explore freely. The Character and Quest journal panels show equipment and progression. Claim the final regent quest reward to unlock expeditions. Actions that would immediately forfeit an active run require confirmation.
 
 Use Settings & saves to export your adventure before resetting or switching hosting origins.
 
 ## Project information
 
-- [Game design](GAME_DESIGN.md)
-- [Roadmap](ROADMAP.md)
-- [Changelog](CHANGELOG.md)
-- [Repository guidelines](AGENTS.md)
+- [Contributing](CONTRIBUTING.md) — development and PR checks
+- [Game design](GAME_DESIGN.md) — gameplay rules and source references
+- [Roadmap](ROADMAP.md) — milestones and live GitHub backlog
+- [Changelog](CHANGELOG.md) — release history
+- [Repository guidelines](AGENTS.md) — contributor and automation conventions
 
 The game uses original pixel artwork and generated combat sounds. GitHub Pages publishes from `master`; the Vite build also supports static hosting with hash-based navigation.
