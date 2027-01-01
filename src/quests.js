@@ -279,9 +279,9 @@ export function npcConversation(game, npcId) {
       if (canDeliverQuest(game, id, index)) choices.push({ action: 'deliver', index, label: objective.label })
       else message += ' Complete the earlier objectives and bring the required item before delivering.'
     }
-    quests.push({ id, title: quest.title, message, choices })
+    quests.push({ id, title: quest.title, status, message, choices })
   }
-  return { greeting, quests }
+  return { greeting, name: villageNpcs.find(npc => npc.id === npcId).name, quests }
 }
 
 // Absent quest state is handled by the caller for older saves. Explicit state must be valid.

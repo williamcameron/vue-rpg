@@ -5,6 +5,7 @@ import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlock
 
 import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition, expeditionFailureReason } from './expeditions.js'
 import { intentFor, decodeTactics, nextTactics, attackModifier, tacticalRetaliation, intentLabels } from './tactics.js'
+import { decodeStory } from './story.js'
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
@@ -107,6 +108,11 @@ export default {
         const expeditions = decodeExpeditions(game, s.expeditions)
         if (!expeditions) return null
         game.expeditions = expeditions
+      }
+      if (Object.hasOwn(s, 'story')) {
+        const story = decodeStory(game, s.story)
+        if (!story) return null
+        game.story = story
       }
       // Defeated saves from earlier releases recover without changing earned rewards.
       if (!game.hp) this.rest(game)

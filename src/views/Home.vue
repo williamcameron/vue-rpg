@@ -47,13 +47,18 @@
     <div class="dashboard">
       <div class="world-column">
         <section class="world" :class="{ battling: activeEnemy }" aria-labelledby="location-heading">
+          <div v-if="session.saveWarning" class="save-warning">
+            <p role="alert"><strong>Progress may be lost.</strong> {{ session.saveWarning }} Download a backup before reloading. You can still play manually.</p>
+            <button class="secondary" @click="downloadSave">Download current backup</button>
+            <p v-if="fileMessage" role="status">{{ fileMessage }}</p>
+          </div>
           <div ref="movement" class="movement-area" tabindex="0"
                :aria-label="regionNames[game.location] + ' movement'" role="region" :aria-describedby="guidance ? 'map-objective movement-help' : 'movement-help'" @keydown="handleMovementKey">
             <div v-if="guidance" id="map-objective" class="map-objective">
               <span>★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span><strong v-if="routeHint">{{ routeHint.text }}</strong></span>
               <button class="secondary guide-dismiss" aria-label="Hide journey guide" @click="dismissGuide">Hide</button>
             </div>
-            <VillageMap :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
+            <VillageMap :clue="nextStoryClue" :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
             <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, tap a direction, or select a destination.' }}</p>
             <div v-if="!activeEnemy" class="movement-controls" role="group" aria-label="Move around region">
               <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
@@ -98,11 +103,25 @@
               <button v-for="npc in nearbyVillagers" :key="npc.id" :class="{ secondary: guidance?.marker?.name !== npc.name }" @click="talk(npc)">Talk to {{ npc.name }}</button>
               <button v-if="atInn" class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
             </div>
-            <section v-if="conversation" class="villagers" aria-labelledby="villagers-heading">
-              <h3 id="villagers-heading" ref="conversationHeading" tabindex="-1">Conversation</h3>
-              <section v-if="conversation" class="dialogue" aria-label="Conversation">
-                <p role="status">{{ conversation.greeting }}</p>
-                <article v-for="topic in conversation.quests" :key="topic.id" class="dialogue-topic" tabindex="-1" :aria-label="topic.title">
+            <section v-if="currentClue" class="story-scene" aria-labelledby="story-title">
+              <h3 id="story-title">{{ currentClue.name }}</h3>
+              <template v-if="currentClue.id === 'lantern-shrine'">
+                <p>{{ currentClue.text }}</p>
+                <div class="actions">
+                  <button v-for="(ending, id) in storyEndings" :key="id" class="secondary" @click="discoverStory(id)">{{ ending.label }}</button>
+                </div>
+              </template>
+              <button v-else class="secondary" @click="discoverStory()">Investigate {{ currentClue.name.toLowerCase() }}</button>
+            </section>
+            <section v-if="conversation" class="villagers dialogue-scene" aria-labelledby="villagers-heading">
+              <div class="dialogue-header">
+                <span class="npc-portrait"><PixelSprite :name="talkingTo" /></span>
+                <div><h3 id="villagers-heading" ref="conversationHeading" tabindex="-1">{{ conversation.name }}</h3>
+                  <p role="status">{{ conversation.greeting.slice(conversation.name.length + 2) }}</p></div>
+                <button class="secondary" @click="closeConversation">Close</button>
+              </div>
+              <section class="dialogue" aria-label="Quest choices">
+                <article v-for="topic in activeTopics" :key="topic.id" class="dialogue-topic" tabindex="-1" :aria-label="topic.title">
                   <h4>{{ topic.title }}</h4>
                   <p>{{ topic.message }}</p>
                   <div v-if="topic.choices.length" class="actions">
@@ -111,6 +130,12 @@
                             @click="questAction(choice.action, topic.id, choice.index, $event)">{{ choice.label }}</button>
                   </div>
                 </article>
+                <details v-if="archivedTopics.length" class="quest-group">
+                  <summary>Locked &amp; completed topics ({{ archivedTopics.length }})</summary>
+                  <article v-for="topic in archivedTopics" :key="topic.id" class="dialogue-topic">
+                    <h4>{{ topic.title }} · {{ topic.status }}</h4><p>{{ topic.message }}</p>
+                  </article>
+                </details>
               </section>
             </section>
             <section v-if="atMerchant" class="villagers shop" aria-labelledby="shop-heading">
@@ -220,6 +245,16 @@
             </label>
           </div>
         </details>
+        <details class="kit panel">
+          <summary>Discoveries · {{ discoveredClues.length }}/{{ clues.length }}</summary>
+          <h3>The lost lantern</h3>
+          <p v-if="!discoveredClues.length">Look for the marked inscription near Oakwood’s well.</p>
+          <article v-for="clue in discoveredClues" :key="clue.id" class="quest">
+            <h3>{{ clue.name }}</h3><p>{{ clue.text }}</p>
+          </article>
+          <p v-if="game.story?.choice">{{ storyEndings[game.story.choice].text }}</p>
+          <p v-else-if="nextStoryClue && discoveredClues.length">Next: {{ nextStoryClue.name }} · {{ regionNames[nextStoryClue.region] }}</p>
+        </details>
         <details class="kit panel" aria-labelledby="quests-heading-summary">
           <summary id="quests-heading-summary">Quest journal</summary>
           <h2 id="quests-heading" ref="questHeading" tabindex="-1">Quests</h2>
@@ -302,6 +337,7 @@
 </template>
 
 <script>
+import { clues, storyEndings, nextClue, atClue } from '../story.js'
 import { gameState } from '../gameState.js'
 import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview } from '../game.js'
 import { enemyById, enraged, guarded } from '../enemies.js'
@@ -321,7 +357,7 @@ export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
+    return { clues, storyEndings, expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
   },
   beforeUnmount() { this.stopWalk() },
   computed: {
@@ -369,6 +405,11 @@ export default {
     questGroups() { return questJournalGroups(this.game) },
     visibleMerchantPrices() { return merchantListings(this.game) },
     conversation() { return npcConversation(this.game, this.talkingTo) },
+    activeTopics() { return this.conversation?.quests.filter(topic => !['Locked', 'Claimed'].includes(topic.status)).sort((a, b) => b.choices.length - a.choices.length) ?? [] },
+    archivedTopics() { return this.conversation?.quests.filter(topic => ['Locked', 'Claimed'].includes(topic.status)) ?? [] },
+    nextStoryClue() { return nextClue(this.game) },
+    currentClue() { return atClue(this.game) },
+    discoveredClues() { return clues.filter(clue => this.game.story?.clues.includes(clue.id)) },
     atInn() { return canTalkToNpc(this.game, villageInn) },
     canHealAtInn() { return rules.canHealAtInn(this.game) },
     atMerchant() { return canVisitMerchant(this.game) },
@@ -403,7 +444,7 @@ export default {
       if (message && button) this.$nextTick(() => {
         if (!button.isConnected || button.disabled) {
           if (article?.isConnected) article.focus()
-          else this.$refs.movement?.focus()
+          else (this.$refs.conversationHeading ?? this.$refs.movement)?.focus()
         }
       })
     },
@@ -436,6 +477,19 @@ export default {
     gearOptions(slot) { return Object.keys(this.game.inventory).filter(id => validEquipmentChoice(this.game.inventory, slot, id)) },
     equip(slot, id) { this.record(gameState.equip(slot, id)) },
     canTalk(npc) { return canTalkToNpc(this.game, npc) },
+    closeConversation() {
+      this.talkingTo = null
+      this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
+    },
+    discoverStory(choice) {
+      this.stopWalk()
+      const message = gameState.discover(choice)
+      if (message) {
+        this.record(message)
+        this.movementStatus = message
+        this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
+      } else this.movementStatus = 'The discovery is unavailable or you cannot carry the reward.'
+    },
     talk(npc) {
       if (this.destination) { this.stopWalk(); this.movementStatus = 'Route cancelled.' }
       const conversation = npcConversation(this.game, npc.id)
@@ -473,9 +527,15 @@ export default {
     walkStep() {
       if (!this.walking) return
       const path = this.travelPath
-      if (!path || (path.length && !gameState.move(path[0].direction))) {
+      const step = path?.length ? gameState.travelStep(path[0].direction) : null
+      if (!path || step === 'blocked') {
         this.stopWalk()
         this.movementStatus = 'Walk stopped. The destination is no longer reachable.'
+        return
+      }
+      if (step === 'unsaved') {
+        this.stopWalk()
+        this.movementStatus = 'Walk stopped. The last step exists only in memory; download a backup before reloading.'
         return
       }
       if (!this.travelPath?.length) {
@@ -808,4 +868,13 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .battling :deep(.tile-grid) { max-width: 390px; }
 .intent-preview { padding: 10px 12px; margin-bottom: 10px; border-left: 3px solid #e9d39d; background: #2c352b; color: #f6e6b7; font-size: .85rem; }
 .intent-preview p { margin: 3px 0; }
+.save-warning { padding: 10px 14px; background: #492c26; border-bottom: 2px solid #f0ae85; color: #fff0d9; overflow-wrap: anywhere; }
+.save-warning p { margin: 0 0 6px; font-size: .85rem; }
+.dialogue-scene, .story-scene { margin-top: 12px; border: 1px solid #657958; border-radius: 7px; padding: 10px; background: #23392e; overflow-wrap: anywhere; }
+.dialogue-header { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.dialogue-header > div { flex: 1 1 140px; min-width: 0; }
+.dialogue-header p { margin: 4px 0; font-size: .9rem; }
+.npc-portrait { width: 56px; height: 56px; padding: 4px; border: 2px solid #a9a57b; background: #14271f; flex-shrink: 0; }
+.story-scene h3 { margin: 0 0 8px; color: #cde9d2; }
+.story-scene p { margin: 6px 0; }
 </style>

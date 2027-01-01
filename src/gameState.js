@@ -1,3 +1,4 @@
+import { discover } from './story.js'
 import { reactive, readonly } from 'vue'
 import rules from './game.js'
 import { describeAction } from './adventureLog.js'
@@ -12,7 +13,7 @@ const backupKey = key + '-backup'
 const recoveryKey = key + '-recovery'
 
 export function createGameState(getStorage = () => window.localStorage) {
-  const state = reactive({ game: rules.fresh(), saveStatus: '' })
+  const state = reactive({ game: rules.fresh(), saveStatus: '', saveWarning: '' })
   let lastRaw
 
   try {
@@ -33,6 +34,7 @@ export function createGameState(getStorage = () => window.localStorage) {
     }
   } catch (_) {
     state.saveStatus = 'Storage unavailable. Progress will not persist.'
+    state.saveWarning = 'Storage is unavailable.'
   }
 
   function save(nextGame = state.game, reset = false) {
@@ -41,6 +43,7 @@ export function createGameState(getStorage = () => window.localStorage) {
       const current = storage.getItem(key)
       if (current !== (lastRaw ?? null)) {
         state.saveStatus = 'Save changed elsewhere or could not be read. Reload to avoid overwriting it.'
+        state.saveWarning = 'The saved adventure changed elsewhere, or could not be read. Your current progress is separate.'
         return false
       }
       const corrupt = current !== null && !rules.decode(current)
@@ -48,6 +51,7 @@ export function createGameState(getStorage = () => window.localStorage) {
         const recovery = storage.getItem(recoveryKey)
         if (recovery !== null && recovery !== current) {
           state.saveStatus = 'Another recovery copy exists. Original save left intact; progress is not saved.'
+          state.saveWarning = 'An existing recovery copy prevents saving safely.'
           return false
         }
         storage.setItem(recoveryKey, current)
@@ -57,6 +61,7 @@ export function createGameState(getStorage = () => window.localStorage) {
       const next = JSON.stringify(nextGame)
       storage.setItem(key, next)
       lastRaw = next
+      state.saveWarning = ''
       if (reset) {
         try { storage.setItem(backupKey, next) }
         catch (_) {
@@ -68,8 +73,15 @@ export function createGameState(getStorage = () => window.localStorage) {
       return true
     } catch (_) {
       state.saveStatus = 'Unable to save progress. Any existing save was left intact.'
+      state.saveWarning = 'Local storage could not save your progress.'
       return false
     }
+  }
+
+  function move(direction) {
+    if (!rules.move(state.game, direction)) return false
+    save()
+    return true
   }
 
   return {
@@ -124,10 +136,15 @@ export function createGameState(getStorage = () => window.localStorage) {
       save()
       return id === null ? `Unequipped ${slot}.` : `Equipped ${itemDefinitions[id].name}.`
     },
-    move(direction) {
-      if (!rules.move(state.game, direction)) return false
-      save()
-      return true
+    move,
+    travelStep(direction) {
+      if (!move(direction)) return 'blocked'
+      return state.saveWarning ? 'unsaved' : 'moved'
+    },
+    discover(choice) {
+      const message = discover(state.game, choice)
+      if (message) save()
+      return message
     },
     exportSave() {
       return JSON.stringify(state.game, null, 2)

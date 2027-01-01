@@ -1,5 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
   <!-- Original 16x16 pixel sprites for Oakwood Chronicles. -->
+  <symbol id="elder" viewBox="0 0 16 16">
+    <path fill="#394439" d="M5 1h6v2h2v7h-2v1h2v4H3v-4h2v-1H3V3h2z"/>
+    <path fill="#c8d0ad" d="M5 2h6v2h1v5H4V4h1z"/><path fill="#e0aa7c" d="M5 5h6v5H5z"/>
+    <path fill="#43352e" d="M6 6h1v1H6zM9 6h1v1H9z"/><path fill="#f2e4c5" d="M5 9h6v2H9v2H7v-2H5z"/>
+    <path fill="#7f9275" d="M3 12h4v3H3zM9 12h4v3H9z"/>
+  </symbol>
+  <symbol id="merchant" viewBox="0 0 16 16">
+    <path fill="#583d28" d="M5 1h6v2h2v7h-2v1h3v4H2v-4h3v-1H3V3h2z"/>
+    <path fill="#b47c3e" d="M4 3h8v3H4z"/><path fill="#d89c66" d="M5 6h6v4H5z"/>
+    <path fill="#342820" d="M6 6h1v1H6zM9 6h1v1H9zM5 9h6v1H5z"/>
+    <path fill="#ad775a" d="M3 11h4v4H3zM9 11h4v4H9z"/><path fill="#dab56c" d="M7 12h2v3H7z"/>
+  </symbol>
   <symbol id="tree" viewBox="0 0 16 16">
     <path fill="#223929" d="M6 1h4v2h3v3h2v6H1V6h2V3h3z"/><path fill="#548451" d="M6 2h4v2h3v3h1v4H2V7h2V4h2z"/>
     <path fill="#80aa62" d="M6 3h4v2H5v3H3V6h2z"/><path fill="#79543c" d="M6 11h4v4H6z"/><path fill="#b17b49" d="M7 11h1v4H7z"/>

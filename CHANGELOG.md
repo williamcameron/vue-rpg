@@ -2,6 +2,9 @@
 
 ## 2027-01-01
 
+- Introduce The lost lantern, an optional three-region discovery story with two one-time reward choices, a discovery journal, original NPC portraits and compact conversations with archived quest topics ([#170](https://github.com/williamcameron/vue-rpg/issues/170)).
+- Keep storage and save-conflict warnings beside the playfield, offer a direct backup, and stop timed walking after a failed save ([#176](https://github.com/williamcameron/vue-rpg/issues/176)).
+
 - Frame the world in a compact original handheld-style playfield. Select map destinations by tap or keyboard-accessible list, preview legal routes, then confirm or cancel step-by-step travel; keep combat, dialogue and gates explicit ([#169](https://github.com/williamcameron/vue-rpg/issues/169)).
 
 - Distinguish locked onward gates with a padlock, explicit visible status and descriptive tooltip; preserve usable gates, quest markers, and map collision rules ([#168](https://github.com/williamcameron/vue-rpg/issues/168)).
