@@ -5,7 +5,7 @@ import { regionNames } from './villageMap.js'
 
 export function describeAction(action, before, after) {
   if (action === 'explore' && after.enemy > before.enemy) {
-    return 'A ' + enemyById(after.enemyId).name.toLowerCase() + ' appeared in ' + regionNames[after.location] + '.'
+    return 'A ' + enemyById(after.enemyId).name.toLowerCase() + ' appeared in ' + (regionNames[after.location] ?? 'the ruins') + '.'
   }
   if (['attack', 'defend', 'potion'].includes(action) && before.enemy && before.location !== 'Village' && after.location === 'Village') {
     return 'You were defeated and recovered in Oakwood Village. Health restored; no encounter rewards.'

@@ -28,6 +28,7 @@ function enemyTarget(game, predicate) {
 }
 
 export function questGuidance(game, tracked = '') {
+  if (!regions.includes(game.location)) return null
   const id = Object.hasOwn(questDefinitions, tracked) && !['Locked', 'Claimed'].includes(questStatus(game, tracked))
     ? tracked : mainQuests.find(id => questStatus(game, id) !== 'Claimed')
   if (!id) return null

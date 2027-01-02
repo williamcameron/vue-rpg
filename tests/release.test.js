@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import rules, { levelCap, attackDamage, defence, maxHp, xpThreshold } from '../src/game.js'
+import rules, { levelCap, campaignLevelCap, attackDamage, defence, maxHp, xpThreshold } from '../src/game.js'
 import { regionRows, regionTileAt, villageNpcs, caveEntrance, ironpeakEntrance, citadelEntrance } from '../src/villageMap.js'
 import { enemyTypes, enemyById, regionEncounters, guarded, enraged } from '../src/enemies.js'
 import { itemDefinitions } from '../src/items.js'
@@ -12,7 +12,8 @@ import { merchantPrices } from '../src/merchant.js'
 test('release content targets, sprite references, obtainable items, quest targets and connected maps', () => {
   const sprites = readFileSync(new URL('../src/assets/sprites.svg', import.meta.url), 'utf8')
   assert.equal(Object.keys(regionRows).length, 5)
-  assert.equal(levelCap, 10)
+  assert.equal(campaignLevelCap, 10)
+  assert.equal(levelCap, 15)
   assert.equal(Object.keys(questDefinitions).length, 15)
   assert.equal(enemyTypes.length, 20)
   assert.equal(Object.keys(itemDefinitions).length, 33)

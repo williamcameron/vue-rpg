@@ -3,7 +3,7 @@
     <header class="page-heading">
       <div class="hero-heading">
         <span v-if="game.hero" class="hero-portrait"><PixelSprite :name="heroSprite" /></span>
-        <div><h1>{{ regionNames[game.location] }}</h1>
+        <div><h1>{{ locationName }}</h1>
           <p v-if="game.hero" class="hero-name">{{ game.hero.name }} · {{ styleName }}</p>
         </div>
         <button v-if="!activeEnemy && !editingHero && (game.hero || skippedHero)" ref="editHero" class="secondary" @click="editHero">{{ game.hero ? 'Edit hero' : 'Name hero' }}</button>
@@ -31,7 +31,7 @@
       <p v-if="heroMessage" role="alert">{{ heroMessage }}</p>
     </form>
 
-    <section v-if="finalBossDefeated && showCompletion" ref="completion" class="completion" tabindex="-1" aria-labelledby="completion-heading">
+    <section v-if="finalBossDefeated && showCompletion && !expeditionAvailable" ref="completion" class="completion" tabindex="-1" aria-labelledby="completion-heading">
       <span class="completion-sprite"><PixelSprite name="citadel-regent" /></span>
       <div>
         <h2 id="completion-heading">Oakwood is saved!</h2>
@@ -49,7 +49,7 @@
         <progress :value="game.hp" :max="maximumHealth" aria-label="Health"></progress>
       </div>
       <div class="stat">
-        <span>Level</span>
+        <span>{{ game.level > campaignLevelCap ? 'Mastery level' : 'Level' }}</span>
         <strong>{{ game.level }}</strong>
         <small>Attack: {{ playerAttack }} · Defence: {{ playerDefence }}</small>
       </div>
@@ -64,7 +64,7 @@
           <progress :value="Math.max(0, game.xp - levelStartXp)" :max="nextLevelXp - levelStartXp" aria-label="Experience towards next level"></progress>
           <small>{{ nextLevelXp - game.xp }} XP to level {{ game.level + 1 }}</small>
         </template>
-        <small v-else>Max level reached</small>
+        <small v-else>{{ expeditionAvailable ? 'Max level reached' : 'Mastery unlocks after the final quest reward' }}</small>
       </div>
     </section>
 
@@ -79,7 +79,7 @@
             </div>
             <p v-if="fileMessage" role="status">{{ fileMessage }}</p>
           </div>
-          <div v-show="!activeEnemy" ref="movement" class="movement-area" tabindex="0"
+          <div v-if="!inRuin" v-show="!activeEnemy" ref="movement" class="movement-area" tabindex="0"
                :aria-label="regionNames[game.location] + ' movement'" role="region" :aria-describedby="guidance ? 'map-objective movement-help' : 'movement-help'" @keydown="handleMovementKey">
             <div v-if="guidance" id="map-objective" class="map-objective">
               <span>★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span><strong v-if="routeHint">{{ routeHint.text }}</strong></span>
@@ -97,10 +97,42 @@
           </div>
           <div class="world-content">
             <div class="world-heading">
-              <h2 id="location-heading">{{ regionNames[game.location] }}</h2>
+              <h2 id="location-heading">{{ locationName }}</h2>
               <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
             </div>
-            <p class="scene-status" role="status">{{ sceneStatus }}</p>
+            <section v-if="inRuin && !activeEnemy && expedition?.ruin" class="ruin-scene" aria-labelledby="ruin-heading">
+              <div class="ruin-header">
+                <div class="ruin-icon"><PixelSprite name="rock" /></div>
+                <div>
+                  <p class="ruin-kicker">{{ expedition.ruin.layout }} · Room {{ expedition.ruin.visited.length }}/5</p>
+                  <h3 id="ruin-heading" ref="ruinHeading" tabindex="-1">{{ expedition.ruin.room.name }}</h3>
+                </div>
+              </div>
+              <p>{{ expedition.ruin.room.text }}</p>
+              <ol class="ruin-path" aria-label="Rooms visited in this expedition">
+                <li v-for="(name, index) in expedition.ruin.visited" :key="name" :aria-current="index === expedition.ruin.visited.length - 1 ? 'step' : undefined">{{ name }}</li>
+              </ol>
+              <p v-if="expedition.status === 'complete'" class="ruin-complete">Guardian defeated! Claim {{ expedition.reward }} gold to return to Oakwood.</p>
+              <p v-else-if="!expedition.ruin.cleared" class="muted">Defeat {{ availableEnemy?.name }} before entering the next room.</p>
+              <div v-if="expedition.ruin.choices.length" class="ruin-options">
+                <button v-for="choice in expedition.ruin.choices" :key="choice.id" class="secondary" @click="ruinMove(choice.id)">
+                  <span v-if="choice.enemy" class="choice-sprite"><PixelSprite :name="choice.enemy" /></span>
+                  <span><strong>{{ choice.name }}</strong>
+                    <small v-if="choice.enemy">{{ enemyName(choice.enemy) }} · {{ enemyHealth(choice.enemy) }} HP</small>
+                    <small v-if="choice.id === 'safe'">Safer route · 90 gold reward</small>
+                    <small v-else-if="choice.id === 'risk'">Riskier route · 125 gold reward</small>
+                    <small v-else-if="!choice.enemy">Lore room · no encounter</small>
+                  </span>
+                </button>
+              </div>
+              <p class="muted">Potions allowed. Rest or flee before the guardian is defeated and you forfeit the run.</p>
+              <div class="actions">
+                <button v-if="canExplore" @click="act('explore')">Encounter {{ availableEnemy.name }}</button>
+                <button v-if="expedition.status === 'complete'" :disabled="game.gold > Number.MAX_SAFE_INTEGER - expedition.reward" @click="expeditionAction('claim')">Claim {{ expedition.reward }} gold</button>
+                <button class="secondary" @click="expeditionAction('abandon')">Abandon run</button>
+              </div>
+            </section>
+            <p v-if="!inRuin || activeEnemy" class="scene-status" role="status">{{ sceneStatus }}</p>
             <div v-if="activeEnemy && game.hp" class="battle-scene">
               <div class="combatant hero-combatant">
                 <div :key="combatAnimationKey" class="combatant-sprite" :class="{ 'combat-guard': preferences.motion && lastCombatAction === 'defend', 'combat-heal': preferences.motion && lastCombatAction === 'potion' }"><PixelSprite :name="heroSprite" /></div>
@@ -125,7 +157,7 @@
               Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
             </p>
             <div class="actions">
-              <button v-if="canExplore" :class="{ secondary: game.location === 'Village' && guidance?.marker?.name }" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
+              <button v-if="canExplore && !inRuin" :class="{ secondary: game.location === 'Village' && guidance?.marker?.name }" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
               <button ref="attackButton" v-if="activeEnemy && game.hp" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
               <button v-if="activeEnemy && game.hp" class="secondary" @click="act('defend')">Defend</button>
               <button class="secondary" v-if="canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
@@ -134,7 +166,7 @@
               <button v-if="canEnterIronpeak" class="secondary" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
               <button v-if="canEnterCitadel" class="secondary" @click="act('enterCitadel')">Enter Dark Citadel</button>
               <button v-if="canLeave" class="secondary" @click="act('leave')">Return through gate</button>
-              <button v-if="game.location !== 'Village' || game.hp < maximumHealth || game.position.x !== 0 || game.position.y !== 0" class="secondary" @click="act('rest')">Return &amp; rest</button>
+              <button v-if="(!inRuin || expedition?.status === 'active') && (game.location !== 'Village' || game.hp < maximumHealth || game.position.x !== 0 || game.position.y !== 0)" class="secondary" @click="act('rest')">Return &amp; rest</button>
               <button v-for="npc in nearbyVillagers" :key="npc.id" :class="{ secondary: guidance?.marker?.name !== npc.name }" @click="talk(npc)">Talk to {{ npc.name }}</button>
               <button v-if="atInn" class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
             </div>
@@ -227,17 +259,25 @@
           <p class="muted">Optional repeatable challenges. Defeat or leaving an active battle ends every run; ordinary loot is retained. Rewards are claimed separately.</p>
           <div v-if="expedition" class="next-step" role="status">
             <strong>{{ expedition.name }} · {{ expedition.status }}</strong>
-            <ul class="region-list"><li v-for="objective in expedition.objectives" :key="objective.name">{{ objective.name }} · {{ objective.progress }}/{{ objective.count }}</li></ul>
-            <p>{{ expedition.turns }}<template v-if="expeditionTemplates[expedition.id].turnLimit"> / {{ expeditionTemplates[expedition.id].turnLimit }}</template> combat turns · {{ expedition.reward }} gold reward</p>
+            <ul v-if="expedition.objectives.length" class="region-list"><li v-for="objective in expedition.objectives" :key="objective.name">{{ objective.name }} · {{ objective.progress }}/{{ objective.count }}</li></ul>
+            <p v-if="expedition.ruin">{{ expedition.ruin.layout }} · {{ expedition.ruin.visited.length }}/5 rooms visited</p>
+            <p>{{ expedition.turns }}<template v-if="expedition.turnLimit"> / {{ expedition.turnLimit }}</template> combat turns · {{ expedition.reward }} gold reward</p>
             <p v-if="expedition.reason">{{ expedition.reason }}</p>
           </div>
-          <div class="actions" v-if="expedition && ['active', 'complete'].includes(expedition.status)">
+          <div class="actions" v-if="!inRuin && expedition && ['active', 'complete'].includes(expedition.status)">
             <button v-if="expedition.status === 'complete'" :disabled="!!game.enemy || game.gold > Number.MAX_SAFE_INTEGER - expedition.reward" @click="expeditionAction('claim')">Claim {{ expedition.reward }} gold</button>
             <button class="secondary" :disabled="!!game.enemy" @click="expeditionAction('abandon')">Abandon run</button>
           </div>
           <p v-if="!game.hp" class="muted" role="status">Return and rest before starting an expedition.</p>
           <details class="quest-group" :open="!expedition || !['active', 'complete'].includes(expedition.status)">
             <summary>Choose a challenge &amp; view records</summary>
+            <article class="quest">
+              <h3>{{ ruinTemplate.name }}</h3>
+              <p class="muted">{{ ruinTemplate.description }} Reward: 90–125 gold.</p>
+              <p v-if="game.expeditions?.records[ruinId]">Completed {{ game.expeditions.records[ruinId].completions }} times · Best: {{ game.expeditions.records[ruinId].bestTurns }} turns</p>
+              <button class="secondary" :disabled="!canStartRuinChallenge" @click="expeditionAction('start', ruinId)">Enter ruins</button>
+              <p v-if="!inRuin && game.location !== 'Village'" class="muted">Return to Oakwood to begin.</p>
+            </article>
             <article v-for="(template, id) in expeditionTemplates" :key="id" class="quest">
               <h3>{{ template.name }}</h3>
               <p class="muted">{{ template.description }} Reward: {{ template.reward }} gold.</p>
@@ -246,7 +286,7 @@
             </article>
           </details>
         </section>
-        <section class="kit guide" aria-label="Journey guide">
+        <section v-if="!inRuin" class="kit guide" aria-label="Journey guide">
           <div class="world-heading"><h2>Journey guide</h2><button class="secondary" @click="toggleGuide">{{ preferences.hideGuide ? 'Show' : 'Hide' }}</button></div>
           <template v-if="!preferences.hideGuide">
             <label class="tracking">Track quest
@@ -274,6 +314,7 @@
           <h2>Character specialisation</h2>
           <p class="muted">At level 3, choose a style in Oakwood Village. Switch freely outside combat and active or unclaimed expeditions.</p>
           <p>Current: {{ playerAttack }} attack · {{ playerDefence }} defence · {{ potionAmount }} HP per potion</p>
+          <p v-if="expeditionAvailable" class="muted">Mastery levels 11–15: +2 max HP and +1 attack each level; +1 defence at 12 and 14. Current mastery defence: +{{ masteryBonus }}.</p>
           <p v-if="!canSpecialise" class="muted">{{ game.level < 3 ? 'Unlocks at level 3.' : 'Return safely to Oakwood and finish or abandon your expedition to change style.' }}</p>
           <div class="style-options">
             <article v-for="(style, id) in heroStyles" :key="id">
@@ -394,13 +435,14 @@
 import { clues, storyEndings, nextClue, atClue } from '../story.js'
 import { gameState } from '../gameState.js'
 import { avatars, decodeHero, heroStyles, canChangeStyle } from '../hero.js'
-import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview, potionHealing } from '../game.js'
+import rules, { campaignLevelCap, levelLimit, masteryDefence, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview, potionHealing } from '../game.js'
 import { enemyById, enraged, guarded } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
 import { questGuidance, worldRegions, objectiveRoute, travelRoute } from '../guidance.js'
-import { expeditionUnlocked, expeditionTemplates, expeditionDetails, canStartExpedition } from '../expeditions.js'
+import { expeditionUnlocked, expeditionTemplates, expeditionDetails, canStartExpedition, canStartRuin } from '../expeditions.js'
+import { ruinId, ruinTemplate } from '../ruins.js'
 import { achievements } from '../progress.js'
 import { readPreferences, savePreferences, playCombatSound } from '../preferences.js'
 import { villageNpcs, canTalkToNpc, villageInn, regionNames, atCaveEntrance, atIronpeakEntrance, atCitadelEntrance, movementDirection, onwardGate } from '../villageMap.js'
@@ -412,7 +454,7 @@ export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { avatars, heroStyles, heroName: '', heroAvatar: 'male', editingHero: false, skippedHero: false, heroMessage: '', styleMessage: '', clues, storyEndings, expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, lastCombatAction: '', session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
+    return { campaignLevelCap, ruinId, ruinTemplate, avatars, heroStyles, heroName: '', heroAvatar: 'male', editingHero: false, skippedHero: false, heroMessage: '', styleMessage: '', clues, storyEndings, expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, lastCombatAction: '', session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
   },
   beforeUnmount() { this.stopWalk() },
   watch: {
@@ -425,6 +467,10 @@ export default {
   },
   computed: {
     game() { return this.session.game },
+    inRuin() { return this.game.location === 'Ruin' },
+    locationName() { return this.inRuin ? this.expedition?.ruin?.layout ?? 'Echoing ruins' : regionNames[this.game.location] },
+    canStartRuinChallenge() { return canStartRuin(this.game) },
+    masteryBonus() { return masteryDefence(this.game.level) },
     heroSprite() { return avatars[this.game.hero?.avatar] ?? avatars.male },
     styleName() { return heroStyles[this.game.style]?.name ?? 'Balanced' },
     canSpecialise() { return canChangeStyle(this.game) },
@@ -433,16 +479,16 @@ export default {
     expeditionAvailable() { return expeditionUnlocked(this.game) },
     expedition() { return expeditionDetails(this.game) },
     nearbyVillagers() { return this.villagers.filter(npc => this.canTalk(npc)) },
-    guidance() { return this.preferences.hideGuide ? null : questGuidance(this.game, this.trackedQuest) },
+    guidance() { return this.inRuin || this.preferences.hideGuide ? null : questGuidance(this.game, this.trackedQuest) },
     travelPath() { return travelRoute(this.game, this.destination) },
     routeHint() { return objectiveRoute(this.game, this.guidance) },
     trackedQuest() { return this.questGroups.active.some(([id]) => id === this.preferences.trackedQuest) ? this.preferences.trackedQuest : '' },
     world() { return worldRegions(this.game) },
     maximumHealth() { return maxHp(this.game.level) },
     playerAttack() { return attackDamage(this.game.level, this.game.equipment, this.game.style) },
-    playerDefence() { return defence(this.game.equipment, this.game.style) },
+    playerDefence() { return defence(this.game.equipment, this.game.style, this.game.level) },
     levelStartXp() { return xpThreshold(this.game.level) },
-    nextLevelXp() { return this.game.level < levelCap ? xpThreshold(this.game.level + 1) : null },
+    nextLevelXp() { return this.game.level < levelLimit(this.game) ? xpThreshold(this.game.level + 1) : null },
     saveStatus() { return this.session.saveStatus },
     combatIntent() { return combatPreview(this.game) },
     activeEnemy() { return this.game.enemy ? enemyById(this.game.enemyId) : null },
@@ -508,10 +554,10 @@ export default {
       if (gameState.personalise(hero.name, hero.avatar)) this.record('Welcome, ' + hero.name + '!')
       this.editingHero = false
       this.heroMessage = ''
-      this.$nextTick(() => (this.activeEnemy ? this.$refs.attackButton : this.$refs.movement)?.focus())
+      this.$nextTick(() => this.focusPlayfield())
     },
     styleStats(id) {
-      return attackDamage(this.game.level, this.game.equipment, id) + ' attack · ' + defence(this.game.equipment, id) + ' defence · ' + potionHealing(id) + ' HP per potion'
+      return attackDamage(this.game.level, this.game.equipment, id) + ' attack · ' + defence(this.game.equipment, id, this.game.level) + ' defence · ' + potionHealing(id) + ' HP per potion'
     },
     specialise(id) {
       this.stopWalk()
@@ -522,9 +568,23 @@ export default {
     },
     expeditionAction(action, id) {
       if (action === 'abandon' && !window.confirm('Abandon this run and forfeit its expedition reward?')) return
+      this.stopWalk()
       const message = gameState.expeditionAction(action, id)
       this.record(message ?? this.saveStatus)
-      if (message) this.$nextTick(() => this.$refs.expeditionHeading?.focus())
+      if (message) {
+        this.talkingTo = null
+        this.$nextTick(() => (this.inRuin ? this.$refs.ruinHeading : this.$refs.expeditionHeading)?.focus())
+      }
+    },
+    enemyName(id) { return enemyById(id)?.name },
+    enemyHealth(id) { return enemyById(id)?.maxHp },
+    ruinMove(id) {
+      const message = gameState.ruinMove(id)
+      this.record(message ?? this.saveStatus)
+      if (message) this.$nextTick(() => this.$refs.ruinHeading?.focus())
+    },
+    focusPlayfield() {
+      (this.activeEnemy ? this.$refs.attackButton : this.inRuin ? this.$refs.ruinHeading : this.$refs.movement)?.focus()
     },
     dismissGuide() {
       this.toggleGuide()
@@ -702,7 +762,7 @@ export default {
     },
     continueAdventure() {
       this.showCompletion = false
-      this.$nextTick(() => this.$refs.movement?.focus())
+      this.$nextTick(() => this.focusPlayfield())
     },
     act(action) {
       if (this.destination) { this.stopWalk(); this.movementStatus = 'Route cancelled.' }
@@ -723,7 +783,7 @@ export default {
         this.lastCombatAction = ''
         this.$nextTick(() => this.$refs.attackButton?.focus())
       } else if (message && ((inCombat && !this.game.enemy) || (action === 'potion' && !this.canUsePotion) || action === 'healAtInn' || ['enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
-        this.$nextTick(() => this.$refs.movement?.focus())
+        this.$nextTick(() => this.focusPlayfield())
       }
       if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
         this.lastCombatAction = action
@@ -735,7 +795,7 @@ export default {
       if (gameState.retrySave()) {
         this.fileMessage = ''
         this.movementStatus = 'Progress saved. Automatic walking is available again.'
-        this.$nextTick(() => (this.activeEnemy ? this.$refs.attackButton : this.$refs.movement)?.focus())
+        this.$nextTick(() => this.focusPlayfield())
       } else this.fileMessage = gameState.state.saveStatus
     },
     downloadSave() {
@@ -783,6 +843,7 @@ export default {
           this.showCompletion = true
           this.trackQuest('')
           this.record('Adventure restored from a backup.')
+          this.$nextTick(() => this.focusPlayfield())
         }
         this.fileMessage = gameState.state.saveStatus
       } catch (_) {
@@ -1031,4 +1092,18 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .npc-portrait { width: 56px; height: 56px; padding: 4px; border: 2px solid #a9a57b; background: #14271f; flex-shrink: 0; }
 .story-scene h3 { margin: 0 0 8px; color: #cde9d2; }
 .story-scene p { margin: 6px 0; }
+.ruin-scene { background: linear-gradient(155deg, #302e3a, #212c2c); border: 1px solid #8b829c; border-radius: 10px; padding: 14px; margin: 5px 0 12px; min-width: 0; overflow-wrap: anywhere; }
+.ruin-header { display: flex; align-items: center; gap: 12px; }
+.ruin-icon { flex: 0 0 48px; height: 48px; padding: 3px; border: 1px solid #8b829c; background: #1c2326; border-radius: 7px; }
+.ruin-header h3 { color: #f4ddae; margin: 0; font-size: 1.2rem; }
+.ruin-kicker { font-size: .8rem; color: #d2c8e0; margin: 0; }
+.ruin-path { display: flex; flex-wrap: wrap; gap: 5px; list-style: none; padding: 0; margin: 12px 0; font-size: .76rem; }
+.ruin-path li { background: #253633; border: 1px solid #596d66; padding: 4px 7px; border-radius: 5px; }
+.ruin-path li[aria-current] { color: #ffe5aa; border-color: #d7b97b; }
+.ruin-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 8px; margin: 12px 0; }
+.ruin-options button { text-align: left; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.ruin-options button > span:last-child { min-width: 0; }
+.ruin-options small { display: block; font-weight: 400; color: #dce7d8; margin-top: 3px; }
+.choice-sprite { flex: 0 0 32px; height: 32px; }
+.ruin-complete { color: #ffe5aa; font-weight: 700; }
 </style>

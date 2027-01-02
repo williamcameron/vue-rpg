@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import rules, { levelCap, maxHp, attackDamage, xpThreshold } from '../src/game.js'
+import rules, { campaignLevelCap, maxHp, attackDamage, xpThreshold } from '../src/game.js'
 import { describeAction } from '../src/adventureLog.js'
 import { enemyTypes, enemyById, forestEncounters, forestEnemyAt } from '../src/enemies.js'
 import { regionTileAt } from '../src/villageMap.js'
@@ -296,7 +296,7 @@ test('loot stacks respect the safe integer inventory limit and log actual gains'
 })
 
 test('level thresholds, stats and carryover are consistent at boundaries', () => {
-  assert.deepEqual([1, 2, 3, 4, levelCap].map(xpThreshold), [0, 20, 60, 120, 900])
+  assert.deepEqual([1, 2, 3, 4, campaignLevelCap].map(xpThreshold), [0, 20, 60, 120, 900])
   assert.deepEqual([19, 20, 59, 60, 899, 900].map(xp =>
     rules.load(JSON.stringify({ ...rules.fresh(), xp })).level), [1, 2, 2, 3, 9, 10])
   assert.equal(maxHp(1), 20)
@@ -331,13 +331,13 @@ test('old saves can gain multiple earned levels without losing XP or repeatedly 
   const existing = { ...rules.fresh(), level: 2, hp: 22, xp: 23 }
   assert.deepEqual(rules.load(JSON.stringify(existing)), existing)
   const capped = rules.load(JSON.stringify({ ...old, xp: Number.MAX_SAFE_INTEGER }))
-  assert.deepEqual([capped.level, capped.hp, capped.xp], [levelCap, 33, Number.MAX_SAFE_INTEGER])
+  assert.deepEqual([capped.level, capped.hp, capped.xp], [campaignLevelCap, 33, Number.MAX_SAFE_INTEGER])
   rules.rest(capped)
   rules.explore(capped)
   rules.attack(capped)
-  assert.equal(capped.level, levelCap)
+  assert.equal(capped.level, campaignLevelCap)
   assert.equal(capped.xp, Number.MAX_SAFE_INTEGER)
-  assert.equal(capped.hp, maxHp(levelCap))
+  assert.equal(capped.hp, maxHp(campaignLevelCap))
   assert.ok(rules.decode(JSON.stringify(capped)))
 })
 
