@@ -2,7 +2,10 @@
 const patterns = {
   'wild-wolf': ['strike', 'heavy', 'recover'],
   'stone-beetle': ['strike', 'guard', 'recover'],
-  'goblin-guard': ['strike', 'guard', 'heavy', 'recover']
+  'goblin-guard': ['strike', 'guard', 'heavy', 'recover'],
+  'frost-wolf': ['heavy', 'recover', 'strike'],
+  'rune-knight': ['guard', 'strike', 'recover'],
+  'void-mage': ['strike', 'heavy', 'guard', 'recover']
 }
 
 const patternFor = id => Object.hasOwn(patterns, id) ? patterns[id] : null

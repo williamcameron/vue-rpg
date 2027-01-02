@@ -35,7 +35,7 @@ const fight = (game, id) => {
   assert.equal(game.enemy, 0)
   assert.notEqual(game.location, 'Village')
 }
-test('expeditions unlock only after claiming the regent and each template can complete normally', () => {
+for (const style of [null, 'vanguard', 'warden', 'wayfarer']) test('all expeditions are achievable with ' + (style ?? 'balanced') + ' and retain claim-once rewards', () => {
   const locked = rules.fresh()
   assert.equal(expeditionUnlocked(locked), false)
   assert.equal(startExpedition(locked, 'hunt'), false)
@@ -43,6 +43,7 @@ test('expeditions unlock only after claiming the regent and each template can co
   assert.equal(startExpedition(unclaimed, 'hunt'), false)
   for (const [id, template] of Object.entries(expeditionTemplates)) {
     const game = champion()
+    if (style) assert.equal(rules.specialise(game, style), true)
     assert.equal(startExpedition(game, id), true)
     assert.equal(startExpedition(game, id), false)
     assert.equal(claimExpedition(game), false)

@@ -1,17 +1,41 @@
 <template>
   <div class="adventure">
     <header class="page-heading">
-      <div>
-        <h1>{{ regionNames[game.location] }}</h1>
+      <div class="hero-heading">
+        <span v-if="game.hero" class="hero-portrait"><PixelSprite :name="heroSprite" /></span>
+        <div><h1>{{ regionNames[game.location] }}</h1>
+          <p v-if="game.hero" class="hero-name">{{ game.hero.name }} · {{ styleName }}</p>
+        </div>
+        <button v-if="!activeEnemy && !editingHero && (game.hero || skippedHero)" ref="editHero" class="secondary" @click="editHero">{{ game.hero ? 'Edit hero' : 'Name hero' }}</button>
       </div>
       <p class="save-status" role="status">{{ saveStatus }}</p>
     </header>
+
+    <form v-if="!activeEnemy && (editingHero || (!game.hero && !skippedHero))" class="hero-setup" aria-labelledby="hero-heading" @submit.prevent="saveHero">
+      <h2 id="hero-heading">{{ game.hero ? 'Edit your hero' : 'Choose your hero' }}</h2>
+      <label for="hero-name">Hero name</label>
+      <input id="hero-name" ref="heroName" v-model="heroName" required maxlength="24" autocomplete="off" placeholder="Enter a name" />
+      <fieldset>
+        <legend>Avatar (appearance only)</legend>
+        <div class="avatar-options">
+          <label v-for="(sprite, avatar) in avatars" :key="avatar">
+            <input type="radio" v-model="heroAvatar" name="hero-avatar" :value="avatar" />
+            <span class="avatar-preview"><PixelSprite :name="sprite" /></span>{{ avatar === 'male' ? 'Male' : 'Female' }}
+          </label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="submit" :disabled="!heroName.trim()">{{ game.hero ? 'Save hero' : 'Begin adventure' }}</button>
+        <button type="button" class="secondary" @click="cancelHero">{{ game.hero ? 'Cancel' : 'Not now' }}</button>
+      </div>
+      <p v-if="heroMessage" role="alert">{{ heroMessage }}</p>
+    </form>
 
     <section v-if="finalBossDefeated && showCompletion" ref="completion" class="completion" tabindex="-1" aria-labelledby="completion-heading">
       <span class="completion-sprite"><PixelSprite name="citadel-regent" /></span>
       <div>
         <h2 id="completion-heading">Oakwood is saved!</h2>
-        <p>The Dark Citadel regent has fallen. You completed the main adventure at level {{ game.level }}.</p>
+        <p>The Dark Citadel regent has fallen. {{ game.hero ? game.hero.name + ', you' : 'You' }} completed the main adventure at level {{ game.level }}.</p>
         <p>{{ game.statistics.victories }} victories · {{ game.statistics.steps }} steps · {{ game.xp }} XP</p>
         <p v-if="questStatus(finalQuestId) !== 'Claimed'">Return to Elder Mira to claim the final reward.</p>
         <button @click="continueAdventure">Continue exploring</button>
@@ -46,19 +70,22 @@
 
     <div class="dashboard">
       <div class="world-column">
-        <section class="world" :class="{ battling: activeEnemy }" aria-labelledby="location-heading">
+        <section class="world" aria-labelledby="location-heading">
           <div v-if="session.saveWarning" class="save-warning">
             <p role="alert"><strong>Progress may be lost.</strong> {{ session.saveWarning }} Download a backup before reloading. You can still play manually.</p>
-            <button class="secondary" @click="downloadSave">Download current backup</button>
+            <div class="actions">
+              <button class="secondary" @click="downloadSave">Download current backup</button>
+              <button class="secondary" @click="retrySave">Retry save</button>
+            </div>
             <p v-if="fileMessage" role="status">{{ fileMessage }}</p>
           </div>
-          <div ref="movement" class="movement-area" tabindex="0"
+          <div v-show="!activeEnemy" ref="movement" class="movement-area" tabindex="0"
                :aria-label="regionNames[game.location] + ' movement'" role="region" :aria-describedby="guidance ? 'map-objective movement-help' : 'movement-help'" @keydown="handleMovementKey">
             <div v-if="guidance" id="map-objective" class="map-objective">
               <span>★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span><strong v-if="routeHint">{{ routeHint.text }}</strong></span>
               <button class="secondary guide-dismiss" aria-label="Hide journey guide" @click="dismissGuide">Hide</button>
             </div>
-            <VillageMap :clue="nextStoryClue" :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
+            <VillageMap :hero-sprite="heroSprite" :clue="nextStoryClue" :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
             <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, tap a direction, or select a destination.' }}</p>
             <div v-if="!activeEnemy" class="movement-controls" role="group" aria-label="Move around region">
               <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
@@ -74,27 +101,35 @@
               <span class="location-tag">{{ game.location === 'Village' ? 'Safe haven' : game.enemy ? 'Encounter' : 'Exploring' }}</span>
             </div>
             <p class="scene-status" role="status">{{ sceneStatus }}</p>
-            <div v-if="activeEnemy && game.hp" class="enemy-health">
-              <span :key="combatAnimationKey" class="enemy-sprite" :class="{ 'combat-pulse': preferences.motion && combatAnimationKey > 0 }"><PixelSprite :name="activeEnemy.id" /></span>
-              <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
+            <div v-if="activeEnemy && game.hp" class="battle-scene">
+              <div class="combatant hero-combatant">
+                <div :key="combatAnimationKey" class="combatant-sprite" :class="{ 'combat-guard': preferences.motion && lastCombatAction === 'defend', 'combat-heal': preferences.motion && lastCombatAction === 'potion' }"><PixelSprite :name="heroSprite" /></div>
+                <strong>{{ game.hero?.name || 'Hero' }}</strong>
+                <span>{{ game.hp }}/{{ maximumHealth }} HP</span>
+                <progress :value="game.hp" :max="maximumHealth" aria-label="Hero health"></progress>
+              </div>
+              <div class="combatant enemy-combatant">
+                <div :key="combatAnimationKey" class="combatant-sprite" :class="{ 'combat-pulse': preferences.motion && lastCombatAction === 'attack' }"><PixelSprite :name="activeEnemy.id" /></div>
+                <strong>{{ activeEnemy.name }}</strong>
+                <span>{{ game.enemy }}/{{ activeEnemy.maxHp }} HP</span>
+                <progress :value="game.enemy" :max="activeEnemy.maxHp" :aria-label="activeEnemy.name + ' health'"></progress>
+              </div>
             </div>
             <div v-if="combatIntent" class="intent-preview" role="status">
               <strong>{{ combatIntent.label }}</strong>
-              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: enemy deals {{ combatIntent.potion }}</p>
+              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: restore up to {{ potionAmount }} HP, take {{ combatIntent.potion }}</p>
               <p v-if="combatIntent.counter">Counter ready: +2 damage if your next combat action is Attack; another action loses the bonus.</p>
             </div>
-            <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
+            <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Phase 2 · Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Phase 1 · Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
             <p v-if="activeEnemy && game.hp" class="muted">
               Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
             </p>
             <div class="actions">
               <button v-if="canExplore" :class="{ secondary: game.location === 'Village' && guidance?.marker?.name }" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
               <button ref="attackButton" v-if="activeEnemy && game.hp" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
-              <template v-if="activeEnemy && game.hp">
-                <button class="secondary" @click="act('defend')">Defend</button>
-                <button class="secondary" @click="act('flee')">Flee</button>
-              </template>
+              <button v-if="activeEnemy && game.hp" class="secondary" @click="act('defend')">Defend</button>
               <button class="secondary" v-if="canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
+              <button v-if="activeEnemy && game.hp" class="secondary" @click="act('flee')">Flee</button>
               <button v-if="canEnterCave" class="secondary" @click="act('enterCave')">Enter Goblin Cave</button>
               <button v-if="canEnterIronpeak" class="secondary" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
               <button v-if="canEnterCitadel" class="secondary" @click="act('enterCitadel')">Enter Dark Citadel</button>
@@ -102,6 +137,9 @@
               <button v-if="game.location !== 'Village' || game.hp < maximumHealth || game.position.x !== 0 || game.position.y !== 0" class="secondary" @click="act('rest')">Return &amp; rest</button>
               <button v-for="npc in nearbyVillagers" :key="npc.id" :class="{ secondary: guidance?.marker?.name !== npc.name }" @click="talk(npc)">Talk to {{ npc.name }}</button>
               <button v-if="atInn" class="secondary" :disabled="!canHealAtInn" @click="act('healAtInn')">Heal · {{ innHealingCost }}g</button>
+            </div>
+            <div v-if="activeEnemy && events.length" class="combat-log" role="log" aria-label="Recent actions">
+              <p v-for="event in events.slice(0, 3).reverse()" :key="event.id">{{ event.message }}</p>
             </div>
             <section v-if="currentClue" class="story-scene" aria-labelledby="story-title">
               <h3 id="story-title">{{ currentClue.name }}</h3>
@@ -117,7 +155,7 @@
               <div class="dialogue-header">
                 <span class="npc-portrait"><PixelSprite :name="talkingTo" /></span>
                 <div><h3 id="villagers-heading" ref="conversationHeading" tabindex="-1">{{ conversation.name }}</h3>
-                  <p role="status">{{ conversation.greeting.slice(conversation.name.length + 2) }}</p></div>
+                  <p role="status">{{ game.hero ? game.hero.name + ', ' : '' }}{{ conversation.greeting.slice(conversation.name.length + 2) }}</p></div>
                 <button class="secondary" @click="closeConversation">Close</button>
               </div>
               <section class="dialogue" aria-label="Quest choices">
@@ -170,7 +208,7 @@
           </div>
         </section>
 
-        <p class="recent-event" role="status">{{ events[0]?.message || 'Your adventure begins.' }}</p>
+        <p v-if="!activeEnemy" :key="events[0]?.id" class="recent-event" :class="{ 'victory-event': preferences.motion && events[0]?.kind === 'victory' }" role="status">{{ events[0]?.message || 'Your adventure begins.' }}</p>
         <details class="log-panel panel" aria-labelledby="log-heading">
           <summary id="log-heading">Adventure log</summary>
           <p class="muted">Recent actions · not saved</p>
@@ -231,6 +269,22 @@
             </details>
           </template>
         </section>
+        <details class="kit panel" aria-labelledby="character-heading-summary">
+          <summary id="character-heading-summary">Character · {{ styleName }}</summary>
+          <h2>Character specialisation</h2>
+          <p class="muted">At level 3, choose a style in Oakwood Village. Switch freely outside combat and active or unclaimed expeditions.</p>
+          <p>Current: {{ playerAttack }} attack · {{ playerDefence }} defence · {{ potionAmount }} HP per potion</p>
+          <p v-if="!canSpecialise" class="muted">{{ game.level < 3 ? 'Unlocks at level 3.' : 'Return safely to Oakwood and finish or abandon your expedition to change style.' }}</p>
+          <div class="style-options">
+            <article v-for="(style, id) in heroStyles" :key="id">
+              <strong>{{ style.name }}</strong><small>{{ style.description }}</small>
+              <small>{{ styleStats(id) }}</small>
+              <button class="secondary" :disabled="!canSpecialise || game.style === id" @click="specialise(id)">{{ game.style === id ? 'Selected' : 'Choose ' + style.name }}</button>
+            </article>
+            <button class="secondary" :disabled="!canSpecialise || !game.style" @click="specialise(null)">Use balanced style</button>
+          </div>
+          <p v-if="styleMessage" ref="styleStatus" tabindex="-1" role="status">{{ styleMessage }}</p>
+        </details>
         <details class="kit panel" aria-labelledby="equipment-heading-summary">
           <summary id="equipment-heading-summary">Equipment</summary>
           <h2 id="equipment-heading">Equipment</h2>
@@ -240,7 +294,7 @@
               <span>{{ slot }}</span>
               <select :value="game.equipment[slot] ?? ''" :disabled="!!game.enemy || !game.hp" @change="equip(slot, $event.target.value || null)">
                 <option value="">Empty</option>
-                <option v-for="id in gearOptions(slot)" :key="id" :value="id">{{ itemDefinitions[id].name }}</option>
+                <option v-for="id in gearOptions(slot)" :key="id" :value="id">{{ itemDefinitions[id].name }} · {{ gearComparison(id) }}</option>
               </select>
             </label>
           </div>
@@ -294,7 +348,7 @@
               <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }}<template v-if="equipmentSlots.some(slot => game.equipment[slot] === item)"> · Equipped</template> · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
             </li>
           </ul>
-          <p class="muted">Use healing potions when injured, in or out of combat. During combat the enemy strikes back.</p>
+          <p class="muted">Use healing potions when injured to restore up to {{ potionAmount }} HP, in or out of combat. During combat the enemy strikes back.</p>
         </details>
         <details class="kit panel" aria-labelledby="progress-heading-summary">
           <summary id="progress-heading-summary">Achievements</summary>
@@ -339,7 +393,8 @@
 <script>
 import { clues, storyEndings, nextClue, atClue } from '../story.js'
 import { gameState } from '../gameState.js'
-import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview } from '../game.js'
+import { avatars, decodeHero, heroStyles, canChangeStyle } from '../hero.js'
+import rules, { levelCap, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview, potionHealing } from '../game.js'
 import { enemyById, enraged, guarded } from '../enemies.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
@@ -357,11 +412,23 @@ export default {
   name: 'home',
   components: { VillageMap, PixelSprite },
   data() {
-    return { clues, storyEndings, expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
+    return { avatars, heroStyles, heroName: '', heroAvatar: 'male', editingHero: false, skippedHero: false, heroMessage: '', styleMessage: '', clues, storyEndings, expeditionTemplates, recipes, regionNames, finalQuestId, showCompletion: true, preferences: readPreferences(), preferenceMessage: '', combatAnimationKey: 0, lastCombatAction: '', session: gameState.state, events: [], nextEventId: 0, fileMessage: '', movementStatus: '', destination: null, walking: false, walkTimer: null, talkingTo: null, villagers: villageNpcs, itemDefinitions, equipmentSlots, tradeMessage: '', villageInn, innHealingCost }
   },
   beforeUnmount() { this.stopWalk() },
+  watch: {
+    'session.saveWarning'(warning) {
+      if (warning && this.walking) {
+        this.stopWalk()
+        this.movementStatus = 'Walk stopped because progress could not be saved. Download a backup before reloading.'
+      }
+    }
+  },
   computed: {
     game() { return this.session.game },
+    heroSprite() { return avatars[this.game.hero?.avatar] ?? avatars.male },
+    styleName() { return heroStyles[this.game.style]?.name ?? 'Balanced' },
+    canSpecialise() { return canChangeStyle(this.game) },
+    potionAmount() { return potionHealing(this.game.style) },
     canStartChallenge() { return canStartExpedition(this.game) },
     expeditionAvailable() { return expeditionUnlocked(this.game) },
     expedition() { return expeditionDetails(this.game) },
@@ -372,8 +439,8 @@ export default {
     trackedQuest() { return this.questGroups.active.some(([id]) => id === this.preferences.trackedQuest) ? this.preferences.trackedQuest : '' },
     world() { return worldRegions(this.game) },
     maximumHealth() { return maxHp(this.game.level) },
-    playerAttack() { return attackDamage(this.game.level, this.game.equipment) },
-    playerDefence() { return defence(this.game.equipment) },
+    playerAttack() { return attackDamage(this.game.level, this.game.equipment, this.game.style) },
+    playerDefence() { return defence(this.game.equipment, this.game.style) },
     levelStartXp() { return xpThreshold(this.game.level) },
     nextLevelXp() { return this.game.level < levelCap ? xpThreshold(this.game.level + 1) : null },
     saveStatus() { return this.session.saveStatus },
@@ -418,6 +485,41 @@ export default {
     canLeave() { return rules.canLeave(this.game) }
   },
   methods: {
+    editHero() {
+      this.heroName = this.game.hero?.name ?? ''
+      this.heroAvatar = this.game.hero?.avatar ?? 'male'
+      this.heroMessage = ''
+      this.editingHero = true
+      this.$nextTick(() => this.$refs.heroName?.focus())
+    },
+    cancelHero() {
+      this.skippedHero = !this.game.hero
+      this.editingHero = false
+      this.heroMessage = ''
+      this.$nextTick(() => this.$refs.editHero?.focus())
+    },
+    saveHero() {
+      const hero = decodeHero({ name: this.heroName, avatar: this.heroAvatar })
+      if (!hero) {
+        this.heroMessage = 'Enter a name of 1–24 characters without control characters and select an avatar.'
+        return
+      }
+      this.stopWalk()
+      if (gameState.personalise(hero.name, hero.avatar)) this.record('Welcome, ' + hero.name + '!')
+      this.editingHero = false
+      this.heroMessage = ''
+      this.$nextTick(() => (this.activeEnemy ? this.$refs.attackButton : this.$refs.movement)?.focus())
+    },
+    styleStats(id) {
+      return attackDamage(this.game.level, this.game.equipment, id) + ' attack · ' + defence(this.game.equipment, id) + ' defence · ' + potionHealing(id) + ' HP per potion'
+    },
+    specialise(id) {
+      this.stopWalk()
+      if (!gameState.specialise(id)) return
+      this.styleMessage = 'Style changed to ' + this.styleName + '.'
+      this.record(this.styleMessage)
+      this.$nextTick(() => this.$refs.styleStatus?.focus({ preventScroll: true }))
+    },
     expeditionAction(action, id) {
       if (action === 'abandon' && !window.confirm('Abandon this run and forfeit its expedition reward?')) return
       const message = gameState.expeditionAction(action, id)
@@ -516,6 +618,11 @@ export default {
     },
     startWalk() {
       if (this.walking || !this.travelPath?.length) return
+      if (this.session.saveWarning) {
+        this.stopWalk()
+        this.movementStatus = 'Automatic walking is paused until progress saves successfully. Move manually or retry saving.'
+        return
+      }
       this.walking = true
       this.talkingTo = null
       this.tradeMessage = ''
@@ -585,9 +692,9 @@ export default {
       event.preventDefault()
       this.move(direction)
     },
-    record(message) {
+    record(message, kind = '') {
       if (!message) return
-      this.events.unshift({ id: this.nextEventId++, message })
+      this.events.unshift({ id: this.nextEventId++, message, kind })
       if (this.events.length > 10) this.events.pop()
     },
     persistPreferences() {
@@ -607,20 +714,29 @@ export default {
       this.talkingTo = null
       this.movementStatus = ''
       this.fileMessage = ''
-      this.record(message)
+      this.record(message, inCombat && action === 'attack' && !this.game.enemy && this.game.location !== 'Village' ? 'victory' : '')
       if (!completed && this.finalBossDefeated) {
         this.showCompletion = true
         this.$nextTick(() => this.$refs.completion?.focus())
       } else if (message && action === 'explore' && this.game.enemy) {
         this.combatAnimationKey = 0
+        this.lastCombatAction = ''
         this.$nextTick(() => this.$refs.attackButton?.focus())
       } else if (message && ((inCombat && !this.game.enemy) || (action === 'potion' && !this.canUsePotion) || action === 'healAtInn' || ['enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
         this.$nextTick(() => this.$refs.movement?.focus())
       }
       if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
+        this.lastCombatAction = action
         this.combatAnimationKey++
         if (this.preferences.sound) playCombatSound(action === 'attack' && !this.game.enemy && this.game.location !== 'Village')
       }
+    },
+    retrySave() {
+      if (gameState.retrySave()) {
+        this.fileMessage = ''
+        this.movementStatus = 'Progress saved. Automatic walking is available again.'
+        this.$nextTick(() => (this.activeEnemy ? this.$refs.attackButton : this.$refs.movement)?.focus())
+      } else this.fileMessage = gameState.state.saveStatus
     },
     downloadSave() {
       this.fileMessage = ''
@@ -657,6 +773,12 @@ export default {
           this.talkingTo = null
           this.tradeMessage = ''
           this.movementStatus = ''
+          this.editingHero = false
+          this.skippedHero = false
+          this.heroName = ''
+          this.heroAvatar = 'male'
+          this.heroMessage = ''
+          this.styleMessage = ''
           this.events = []
           this.showCompletion = true
           this.trackQuest('')
@@ -679,6 +801,12 @@ export default {
         this.talkingTo = null
         this.tradeMessage = ''
         this.movementStatus = ''
+        this.editingHero = false
+        this.skippedHero = false
+        this.heroName = ''
+        this.heroAvatar = 'male'
+        this.heroMessage = ''
+        this.styleMessage = ''
         this.showCompletion = true
         this.trackQuest('')
         this.events = []
@@ -764,21 +892,33 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .dialogue > p:last-child, .dialogue-topic p:last-child { margin-bottom: 0; }
 .dialogue-topic { padding-top: 10px; margin-top: 10px; border-top: 1px solid #526b59; }
 .dialogue-topic h4 { margin: 0 0 6px; color: #e9d39d; font-size: .95rem; }
-.enemy-health { display: flex; align-items: center; gap: 12px; margin: -10px 0 18px; padding: 10px 14px; border: 1px solid #b97869; border-radius: 8px; background: #3c2c27; }
-.enemy-sprite { width: 48px; height: 48px; flex: 0 0 48px; }
+.battle-scene { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; padding: 14px; border: 1px solid #93765f; border-radius: 10px; background: radial-gradient(ellipse at 50% 85%, #645448 0%, #28392f 45%, #1b2726 80%); }
+.combatant { display: grid; justify-items: center; align-content: start; gap: 4px; min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.combatant-sprite { width: min(100%, 112px); aspect-ratio: 1; filter: drop-shadow(0 6px 2px #0e1819a0); }
+.combatant span { font-size: .85rem; }
+.combatant progress { margin: 0; height: 10px; }
+.combat-log { margin-top: 12px; padding: 8px 12px; border-left: 3px solid #b6a27a; background: #263329; font-size: .85rem; overflow-wrap: anywhere; }
+.combat-log p { margin: 4px 0; }
+.combat-log p:not(:last-child) { color: var(--muted); }
 .boss-warning { color: #ffd4ab; font-weight: 600; }
 .combat-pulse { animation: combat-pulse .22s ease-out; }
 @keyframes combat-pulse { 0% { transform: translateX(-3px); opacity: .7; } 100% { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .combat-pulse { animation: none; } }
+.combat-guard { animation: combat-guard .25s ease-out; }
+.combat-heal { animation: combat-heal .25s ease-out; }
+@keyframes combat-guard { from { transform: scale(.90); filter: brightness(1.5); } to { transform: none; } }
+@keyframes combat-heal { from { filter: brightness(1.8) drop-shadow(0 0 8px #aef2a1); } to { filter: none; } }
+.victory-event { animation: victory-event .4s ease-out; }
+@keyframes victory-event { from { background: #496347; } to { background: var(--panel); } }
+@media (prefers-reduced-motion: reduce) { .combat-pulse, .combat-guard, .combat-heal, .victory-event { animation: none; } }
 .achievement-list { list-style: none; padding: 0; margin: 0; }
 .achievement-list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .achievement-list small { display: block; color: var(--muted); }
 .preference-controls { display: grid; gap: 8px; }
 .preference-controls label { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .preference-controls input { width: 22px; height: 22px; accent-color: #dce9b6; }
-.enemy-health progress { margin: 0; accent-color: #e4a28d; }
-.enemy-health progress::-webkit-progress-value { background: #e4a28d; }
-.enemy-health progress::-moz-progress-bar { background: #e4a28d; }
+.enemy-combatant progress { margin: 0; accent-color: #e4a28d; }
+.enemy-combatant progress::-webkit-progress-value { background: #e4a28d; }
+.enemy-combatant progress::-moz-progress-bar { background: #e4a28d; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 button { min-height: 44px; padding: 11px 15px; border: 1px solid transparent; border-radius: 8px; background: #dce9b6; color: #14221a; font: inherit; font-weight: 700; cursor: pointer; }
 button:hover:not(:disabled) { background: #f0f4ce; }
@@ -865,7 +1005,21 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .movement-help { font-size: .78rem; }
   .guide-dismiss { padding-inline: 8px; }
 }
-.battling :deep(.tile-grid) { max-width: 390px; }
+.hero-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.hero-heading > div { min-width: 0; }
+.hero-portrait { width: 46px; height: 46px; padding: 3px; background: #2e4839; border: 1px solid #82906c; border-radius: 8px; }
+.hero-name { color: #e9d39d; font-size: .9rem; overflow-wrap: anywhere; }
+.hero-setup { display: grid; gap: 10px; margin: 0 0 14px; padding: 16px; border: 1px solid #82906c; border-radius: 10px; background: #1a2923; }
+.hero-setup input:not([type="radio"]) { min-width: 0; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #82906c; border-radius: 6px; background: #283c31; color: #f2f4e9; font: inherit; }
+.hero-setup fieldset { padding: 8px; margin: 0; min-width: 0; border: 1px solid var(--border); border-radius: 6px; }
+.avatar-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar-options label { display: flex; gap: 6px; flex: 1 1 120px; align-items: center; padding: 8px; border: 1px solid #82906c; border-radius: 6px; cursor: pointer; }
+.avatar-options label:has(input:checked) { background: #344b38; border-color: #dce9b6; }
+.avatar-options input { accent-color: #dce9b6; }
+.avatar-preview { width: 48px; height: 48px; }
+.style-options { display: grid; gap: 10px; }
+.style-options article { display: grid; gap: 5px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.style-options small { color: var(--muted); }
 .intent-preview { padding: 10px 12px; margin-bottom: 10px; border-left: 3px solid #e9d39d; background: #2c352b; color: #f6e6b7; font-size: .85rem; }
 .intent-preview p { margin: 3px 0; }
 .save-warning { padding: 10px 14px; background: #492c26; border-bottom: 2px solid #f0ae85; color: #fff0d9; overflow-wrap: anywhere; }

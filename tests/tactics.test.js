@@ -92,3 +92,40 @@ test('counter feedback explains expiry and valid actions consume it', () => {
     }
   }
 })
+
+test('late enemy patterns forecast actual damage, defensive counters, recovery and lethal non-retaliation', () => {
+  const patterns = {
+    'frost-wolf': ['heavy', 'recover', 'strike'],
+    'rune-knight': ['guard', 'strike', 'recover'],
+    'void-mage': ['strike', 'heavy', 'guard', 'recover']
+  }
+  for (const [enemyId, pattern] of Object.entries(patterns)) {
+    for (let phase = 0; phase < pattern.length; phase++) {
+      const game = { ...rules.fresh(), level: 10, xp: 900, hp: 20, enemyId, enemy: 25, location: enemyId === 'frost-wolf' ? 'Ironpeak' : 'Citadel',
+        quests: {
+          'forest-supplies': { progress: [1, 1, 1], claimed: true }, 'cave-champion': { progress: [1], claimed: true },
+          'highland-patrol': { progress: [2, 1], claimed: true }, 'ironpeak-ore': { progress: [2, 2], claimed: true },
+          'citadel-regent': { progress: [0], claimed: false }
+        }, tactics: { phase, counter: false } }
+      assert.equal(intentFor(game), pattern[phase])
+      assert.deepEqual(rules.decode(JSON.stringify(game)).game.tactics, game.tactics)
+      const preview = combatPreview(game)
+      for (const action of ['attack', 'defend', 'potion']) {
+        const next = structuredClone(game)
+        rules[action](next)
+        if (action === 'attack') assert.equal(game.enemy - next.enemy, preview.attack)
+        const startingHp = action === 'potion' ? 28 : game.hp
+        assert.equal(startingHp - next.hp, action === 'attack' ? preview.damage : preview[action])
+        assert.equal(intentFor(next), pattern[(phase + 1) % pattern.length])
+        if (pattern[phase] === 'heavy' && action === 'defend') assert.equal(next.tactics.counter, true)
+        if (pattern[phase] === 'recover') assert.equal(startingHp, next.hp)
+      }
+      const lethal = { ...game, enemy: 1 }
+      assert.equal(combatPreview(lethal).attack, 1)
+      assert.equal(combatPreview(lethal).damage, 0)
+      rules.attack(lethal)
+      assert.equal(lethal.enemy, 0)
+      assert.equal(lethal.hp, game.hp)
+    }
+  }
+})
