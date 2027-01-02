@@ -3,27 +3,31 @@ import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged, guarded }
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet, citadelUnlocked, finalBossDefeated } from './quests.js'
 
-import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition, expeditionFailureReason } from './expeditions.js'
+import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition, expeditionFailureReason, expeditionUnlocked } from './expeditions.js'
 import { intentFor, decodeTactics, nextTactics, attackModifier, tacticalRetaliation, intentLabels } from './tactics.js'
 import { decodeHero, heroStyles, validStyle, canChangeStyle } from './hero.js'
 import { decodeStory } from './story.js'
+import { ruinId, currentRuinRoom } from './ruins.js'
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
 const nonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0
-export const levelCap = 10
+export const campaignLevelCap = 10
+export const levelCap = 15
+export const levelLimit = game => expeditionUnlocked(game) ? levelCap : campaignLevelCap
+export const masteryDefence = level => Math.max(0, Math.floor((level - campaignLevelCap) / 2))
 export const innHealingCost = 3
 export const maxHp = level => 20 + 2 * (level - 1)
 const starterEquipment = () => ({ weapon: 'wooden-sword', armour: null, shield: null, accessory: null })
 const equipmentBonus = (equipment, stat) => equipmentSlots.reduce((total, slot) => total + (itemDefinitions[equipment[slot]]?.[stat] ?? 0), 0)
 export const attackDamage = (level, equipment = starterEquipment(), style) => 2 + (level - 1) + equipmentBonus(equipment, 'attack') + (heroStyles[style]?.attack ?? 0)
-export const defence = (equipment, style) => equipmentBonus(equipment, 'defence') + (heroStyles[style]?.defence ?? 0)
+export const defence = (equipment, style, level = 1) => equipmentBonus(equipment, 'defence') + (heroStyles[style]?.defence ?? 0) + masteryDefence(level)
 export const potionHealing = style => itemDefinitions['healing-potion'].heal + (heroStyles[style]?.heal ?? 0)
-const retaliation = (s, enemy) => Math.max(1, enemy.damage + (enraged(enemy, s.enemy) ? enemy.rageDamage : 0) - defence(s.equipment, s.style))
+const retaliation = (s, enemy) => Math.max(1, enemy.damage + (enraged(enemy, s.enemy) ? enemy.rageDamage : 0) - defence(s.equipment, s.style, s.level))
 export const xpThreshold = level => 10 * level * (level - 1)
 
-function advanceLevel(s) {
+export function advanceLevel(s) {
   const previousLevel = s.level
-  while (s.level < levelCap && s.xp >= xpThreshold(s.level + 1)) s.level++
+  while (s.level < levelLimit(s) && s.xp >= xpThreshold(s.level + 1)) s.level++
   // Keep the same amount of missing health; zero-health saves still need recovery.
   if (s.hp > 0) s.hp += maxHp(s.level) - maxHp(previousLevel)
 }
@@ -58,13 +62,13 @@ export default {
       if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) ||
         !nonNegativeInteger(s.gold) || !nonNegativeInteger(s.xp) ||
         !Number.isInteger(s.enemy) || s.enemy < 0 ||
-        !Object.hasOwn(regionRows, s.location) || (s.location === 'Village' && s.enemy !== 0)) return null
+        (!Object.hasOwn(regionRows, s.location) && s.location !== 'Ruin') || (s.location === 'Village' && s.enemy !== 0)) return null
       // Older version 1 and 2 saves only recorded the goblin's remaining health.
       const enemyId = Object.hasOwn(s, 'enemyId') ? s.enemyId : s.enemy ? 'goblin' : null
       const enemy = enemyById(enemyId)
-      if (s.enemy ? !enemy || s.enemy > enemy.maxHp || !regionEncounters[s.location]?.some(site => site.enemyId === enemyId) : enemyId !== null) return null
+      if (s.enemy ? !enemy || s.enemy > enemy.maxHp || (s.location !== 'Ruin' && !regionEncounters[s.location]?.some(site => site.enemyId === enemyId)) : enemyId !== null) return null
       const game = { ...this.fresh(), hp: s.hp, gold: s.gold, xp: s.xp, enemy: s.enemy, enemyId, location: s.location }
-      const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= levelCap
+      const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= (s.version === 1 ? campaignLevelCap : levelCap)
       const validPosition = s.position && nonNegativeInteger(s.position.x) && nonNegativeInteger(s.position.y)
       const validInventory = Object.keys(game.inventory).every(item => nonNegativeInteger(s.inventory?.[item]))
       // Version 1 fields were optional; version 2 requires them.
@@ -88,6 +92,8 @@ export default {
         if (quests === null) return null
         game.quests = quests
       }
+      // Mastery levels are never available before the final campaign reward.
+      if (game.level > campaignLevelCap && (!expeditionUnlocked(game) || game.xp < xpThreshold(game.level))) return null
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
       if (Object.hasOwn(s, 'hero')) {
@@ -120,6 +126,7 @@ export default {
         if (!expeditions) return null
         game.expeditions = expeditions
       }
+      if (game.location === 'Ruin' && (game.expeditions?.run?.id !== ruinId || game.position.x !== 0 || game.position.y !== 0)) return null
       if (Object.hasOwn(s, 'story')) {
         const story = decodeStory(game, s.story)
         if (!story) return null
@@ -160,6 +167,11 @@ export default {
     return true
   },
   encounterAt(s) {
+    if (s.location === 'Ruin') {
+      const run = s.expeditions?.run
+      const room = currentRuinRoom(s)
+      return run?.status === 'active' && !run.cleared && room?.enemy ? enemyById(room.enemy) : undefined
+    }
     if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
     if ((s.location === 'Cave' && !caveUnlocked(s)) || (s.location === 'Ironpeak' && !ironpeakUnlocked(s)) || (s.location === 'Citadel' && !citadelUnlocked(s))) return undefined
     const { x, y } = regionDisplayPosition(s.location, s.position)
@@ -280,6 +292,10 @@ export default {
     s.enemy = 0
     s.enemyId = null
     delete s.tactics
+    if (s.location === 'Ruin') {
+      s.location = 'Village'
+      s.position = { x: 0, y: 0 }
+    }
   },
   canHealAtInn(s) {
     return canTalkToNpc(s, villageInn) && s.hp < maxHp(s.level) &&

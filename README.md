@@ -10,7 +10,7 @@ A free, browser-based fantasy RPG built with Vue 3 and Vite. Explore five region
 - Guided quests, objective markers and collision-aware navigation.
 - Tactical turn-based combat with enemy intentions, defensive counters and recovery windows.
 - Equipment, trading and accessory crafting.
-- Five regions and ten character levels, with repeatable endgame expeditions.
+- Five campaign regions and 15 character levels (10 campaign levels + 5 endgame mastery levels), with repeatable expeditions.
 - Local saves with JSON export, import and recovery.
 
 ## Getting started
@@ -30,7 +30,7 @@ Open the local URL printed by Vite. Run `npm run build` to generate the static p
 
 Choose a hero name and avatar (appearance only). At level 3, the Character panel unlocks three optional specialisations. Switch or return to Balanced in the village outside combat and active/unclaimed expeditions.
 
-Follow the Journey guide to meet Elder Mira and begin your first quest, or dismiss it to explore freely. The Character and Quest journal panels show equipment and progression. Claim the final regent quest reward to unlock expeditions. Actions that would immediately forfeit an active run require confirmation.
+Follow the Journey guide to meet Elder Mira and begin your first quest, or dismiss it to explore freely. The Character and Quest journal panels show equipment and progression. Claim the final regent quest reward to unlock expeditions and mastery levels 11–15. In Oakwood, open Endgame expeditions and choose Echoing ruins: take a safer or riskier route, read ancient lore, defeat the guardian and claim your reward. Potions are permitted; resting or fleeing forfeits an active ruin run. Actions that would immediately forfeit an active run require confirmation.
 
 Tap a map tile or choose a named destination from the list to preview a route. Confirm Walk to move one legal step at a time; cancel or use the direction controls at any point. Arriving at a villager, encounter or gate never activates it automatically.
 

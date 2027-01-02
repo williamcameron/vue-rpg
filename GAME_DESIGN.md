@@ -11,7 +11,7 @@ An original single-player, local-first fantasy RPG. Explore, fight, earn equipme
 
 ## Character and combat
 
-Start at level 1 with 20 health, a wooden sword and a healing potion. Gain levels at cumulative XP thresholds of 10 × level × (level − 1), up to level 10. Level gains add health and base attack; equipment adds attack or defence.
+Start at level 1 with 20 health, a wooden sword and a healing potion. Gain levels at cumulative XP thresholds of 10 × level × (level − 1), up to level 10 during the campaign. Claim the final quest reward to unlock mastery levels 11–15 (2,100 cumulative XP for level 15); stored XP counts immediately. Each level adds 2 maximum HP and 1 attack, preserving missing health. Mastery levels 12 and 14 each add 1 defence; equipment and specialisation bonuses stack with these stats.
 
 Attacks reduce enemy health, with retaliation unless the enemy falls or is recovering. Defending reduces incoming damage. Potions restore up to 8 HP and consume a combat turn if used in battle. Fleeing ends the encounter without rewards. Defeat returns the player to the village at full health, without losing previous loot. Free Return & rest is available; the inn offers healing for 3 gold while preserving the player's location.
 
@@ -50,6 +50,9 @@ Claim the final regent quest to unlock one active challenge at a time.
 | Highland hunt | 2 frost wolves and 1 crag troll; rest and potions allowed | 45 gold |
 | Citadel purity | 1 hound, 1 rune knight, 1 void mage; no potions, even outside combat | 60 gold |
 | Citadel gauntlet | Same Citadel targets in at most 18 combat turns; no rest or inn healing | 80 gold |
+| Echoing ruins | Start in Oakwood; select a route through a seeded six-room layout, win three encounters and defeat the guardian; no rest, potions allowed | 90 or 125 gold |
+
+Echoing ruins chooses one of two authored layouts from a saved 32-bit seed. Each layout has six rooms, of which five are visited per run: entry, one of two enemy routes, a lore room, a hall encounter, and the guardian. Higher-risk routes pay 35 additional gold. Room progression, cleared encounters and the reward claim are persisted; the guardian is repeatable only by starting a new run. The original five campaign maps and gates stay unchanged. See [ruins.js](src/ruins.js).
 
 All active runs fail on defeat or leaving an active encounter. A valid action that immediately forfeits a run requests confirmation; cancelling changes nothing. Start is unavailable while defeated, in combat, or while an active or completed run awaits resolution. Normal loot is retained on failure. Claim a completed run separately; abandonment forfeits the expedition reward. Successful claims update completion counts and best turn records. See [expeditions.js](src/expeditions.js).
 

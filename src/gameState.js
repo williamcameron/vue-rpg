@@ -1,10 +1,11 @@
 import { discover } from './story.js'
 import { reactive, readonly } from 'vue'
-import rules from './game.js'
+import rules, { advanceLevel } from './game.js'
 import { describeAction } from './adventureLog.js'
 import { itemDefinitions } from './items.js'
 import { trade } from './merchant.js'
-import { startExpedition, abandonExpedition, claimExpedition, expeditionTemplates } from './expeditions.js'
+import { startExpedition, abandonExpedition, claimExpedition, expeditionDetails, expeditionReward } from './expeditions.js'
+import { nextRuinRoom, currentRuinRoom } from './ruins.js'
 import { craft } from './crafting.js'
 import { questDefinitions, acceptQuest, deliverQuest, claimQuest } from './quests.js'
 
@@ -104,7 +105,12 @@ export function createGameState(getStorage = () => window.localStorage) {
       let message
       if (action === 'accept' && acceptQuest(state.game, id)) message = `Quest accepted: ${questDefinitions[id].title}.`
       if (action === 'deliver' && deliverQuest(state.game, id, index)) message = `Delivered ${itemDefinitions[questDefinitions[id].objectives[index].target].name.toLowerCase()}.`
-      if (action === 'claim' && claimQuest(state.game, id)) message = `Quest claimed: ${questDefinitions[id].title}. +${questDefinitions[id].rewardGold} gold.`
+      if (action === 'claim' && claimQuest(state.game, id)) {
+        const previousLevel = state.game.level
+        advanceLevel(state.game)
+        message = `Quest claimed: ${questDefinitions[id].title}. +${questDefinitions[id].rewardGold} gold.`
+        if (state.game.level > previousLevel) message += ` Level up! Reached level ${state.game.level}.`
+      }
       if (!message) return null
       save()
       return message
@@ -122,8 +128,14 @@ export function createGameState(getStorage = () => window.localStorage) {
         action === 'claim' ? claimExpedition(nextGame) : false
       if (!success || !save(nextGame)) return null
       state.game = nextGame
-      if (action === 'claim') return 'Expedition reward: +' + expeditionTemplates[nextGame.expeditions.run.id].reward + ' gold.'
-      return action === 'start' ? 'Expedition started: ' + expeditionTemplates[id].name + '.' : 'Expedition abandoned.'
+      if (action === 'claim') return 'Expedition reward: +' + expeditionReward(nextGame.expeditions.run) + ' gold.'
+      return action === 'start' ? 'Expedition started: ' + expeditionDetails(nextGame).name + '.' : 'Expedition abandoned.'
+    },
+    ruinMove(id) {
+      const nextGame = { ...state.game }
+      if (!nextRuinRoom(nextGame, id) || !save(nextGame)) return null
+      state.game = nextGame
+      return 'Entered ' + currentRuinRoom(nextGame).name + '.'
     },
     craft(id) {
       const nextGame = { ...state.game }

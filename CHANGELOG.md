@@ -2,6 +2,9 @@
 
 ## 2027-01-02
 
+- Add Echoing ruins, a seeded, repeatable post-campaign expedition with two layouts, safer and riskier routes, lore, guardian battles, persisted room progress and one-time rewards ([#173](https://github.com/williamcameron/vue-rpg/issues/173)).
+- Extend the hero to level 15 after claiming the final quest, with five mastery levels, extra health and attack, and defence bonuses at levels 12 and 14; preserve existing campaign balance and accumulated XP ([#183](https://github.com/williamcameron/vue-rpg/issues/183)).
+
 - Add optional, editable hero names and two original avatar appearances, shown on the map, in battle and on the completion screen; persist in existing backups without requiring a new save ([#181](https://github.com/williamcameron/vue-rpg/issues/181)).
 - Unlock Vanguard, Warden and Wayfarer at level three with clear attack, defence and potion trade-offs, equipment comparisons and safe village respecialisation ([#172](https://github.com/williamcameron/vue-rpg/issues/172)).
 - Focus combat on both fighters, HP, intents, readable actions and a compact log; add frost wolf, rune knight and void mage tactics and clearer Regent phases ([#171](https://github.com/williamcameron/vue-rpg/issues/171)).
