@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-02
+
+- Add optional, editable hero names and two original avatar appearances, shown on the map, in battle and on the completion screen; persist in existing backups without requiring a new save ([#181](https://github.com/williamcameron/vue-rpg/issues/181)).
+- Unlock Vanguard, Warden and Wayfarer at level three with clear attack, defence and potion trade-offs, equipment comparisons and safe village respecialisation ([#172](https://github.com/williamcameron/vue-rpg/issues/172)).
+- Focus combat on both fighters, HP, intents, readable actions and a compact log; add frost wolf, rune knight and void mage tactics and clearer Regent phases ([#171](https://github.com/williamcameron/vue-rpg/issues/171)).
+- Retry failed saves explicitly and pause automatic walking while a save warning persists; preserve conflicting external saves ([#176](https://github.com/williamcameron/vue-rpg/issues/176)).
+- Upgrade local and CI builds to Node.js 26 LTS ([#179](https://github.com/williamcameron/vue-rpg/issues/179)).
+
 ## 2027-01-01
 
 - Introduce The lost lantern, an optional three-region discovery story with two one-time reward choices, a discovery journal, original NPC portraits and compact conversations with archived quest topics ([#170](https://github.com/williamcameron/vue-rpg/issues/170)).

@@ -4,7 +4,7 @@ Contributions to gameplay, accessibility, bug fixes and documentation are welcom
 
 ## Getting started
 
-Follow the [README setup instructions](README.md#getting-started). Use Node.js 22 as specified in `.nvmrc`.
+Follow the [README setup instructions](README.md#getting-started). Use Node.js 26 as specified in `.nvmrc`.
 
 ## Making a change
 

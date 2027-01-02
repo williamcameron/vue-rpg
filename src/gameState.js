@@ -131,6 +131,16 @@ export function createGameState(getStorage = () => window.localStorage) {
       state.game = nextGame
       return 'Crafted ' + itemDefinitions[id].name + '.'
     },
+    personalise(name, avatar) {
+      if (!rules.personalise(state.game, name, avatar)) return false
+      save()
+      return true
+    },
+    specialise(id) {
+      if (!rules.specialise(state.game, id)) return false
+      save()
+      return true
+    },
     equip(slot, id) {
       if (!rules.equip(state.game, slot, id)) return null
       save()
@@ -145,6 +155,9 @@ export function createGameState(getStorage = () => window.localStorage) {
       const message = discover(state.game, choice)
       if (message) save()
       return message
+    },
+    retrySave() {
+      return !!state.saveWarning && save()
     },
     exportSave() {
       return JSON.stringify(state.game, null, 2)

@@ -196,7 +196,7 @@ test('cave actions and statistics persist atomically through the shared game sta
   assert.equal(loaded.state.game.statistics.steps, 2)
 })
 
-test('full adventure is playable from a fresh save through all fifteen quests, ten levels and both bosses', () => {
+for (const style of [null, 'vanguard', 'warden', 'wayfarer']) test('full adventure is playable with ' + (style ?? 'balanced') + ' through all fifteen quests, ten levels and both bosses', () => {
   const data = new Map()
   const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) }
   let session = createGameState(() => storage)
@@ -276,6 +276,7 @@ test('full adventure is playable from a fresh save through all fifteen quests, t
   forestFight(5, 2, 'wild-wolf')
   assert.equal(game().level, 3)
   session.act('rest')
+  if (style) assert.equal(session.specialise(style), true)
   visitElder()
   assert.ok(session.questAction('accept', caveQuestId))
   enterForest()
@@ -460,4 +461,5 @@ test('full adventure is playable from a fresh save through all fifteen quests, t
   assert.equal(finalBossDefeated(game()), true)
   assert.equal(game().quests[finalQuestId].claimed, true)
   assert.equal(session.questAction('claim', finalQuestId), null)
+  assert.equal(game().style ?? null, style)
 })

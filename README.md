@@ -15,7 +15,7 @@ A free, browser-based fantasy RPG built with Vue 3 and Vite. Explore five region
 
 ## Getting started
 
-Use Node.js 22 (22.13 or later).
+Use Node.js 26 (LTS).
 
 ```sh
 git clone https://github.com/williamcameron/vue-rpg.git
@@ -28,13 +28,15 @@ Open the local URL printed by Vite. Run `npm run build` to generate the static p
 
 ## Playing
 
+Choose a hero name and avatar (appearance only). At level 3, the Character panel unlocks three optional specialisations. Switch or return to Balanced in the village outside combat and active/unclaimed expeditions.
+
 Follow the Journey guide to meet Elder Mira and begin your first quest, or dismiss it to explore freely. The Character and Quest journal panels show equipment and progression. Claim the final regent quest reward to unlock expeditions. Actions that would immediately forfeit an active run require confirmation.
 
 Tap a map tile or choose a named destination from the list to preview a route. Confirm Walk to move one legal step at a time; cancel or use the direction controls at any point. Arriving at a villager, encounter or gate never activates it automatically.
 
 Look for a cyan diamond near the village well to begin The lost lantern, an optional discovery story. Follow its clues to the forest and cave, choose an ending and revisit Discoveries to read the lore. Talking to villagers prioritises actionable quests; locked and completed topics are tucked away.
 
-If a save fails, the playfield warns you and stops automatic travel. Download the current backup before reloading; manual play remains possible.
+If a save fails, the playfield warns you and stops automatic travel. Download the current backup before reloading; manual play remains possible. Retry saving to resume automatic travel if storage recovers.
 
 Use Settings & saves to export your adventure before resetting or switching hosting origins.
 

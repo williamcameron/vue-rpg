@@ -454,3 +454,28 @@ test('automatic travel stops on another tab’s save without overwriting it or d
   assert.match(session.state.saveWarning, /changed elsewhere/)
   assert.equal(createGameState(() => storage).state.saveWarning, '')
 })
+
+test('retry saves in-memory progress when storage recovers but never overwrites a conflicting save', () => {
+  const { data, storage, writes } = fixture([])
+  const session = createGameState(() => storage)
+  const write = storage.setItem
+  storage.setItem = () => { throw Error('quota') }
+  assert.equal(session.travelStep('right'), 'unsaved')
+  assert.match(session.state.saveWarning, /storage/)
+  assert.equal(session.retrySave(), false)
+  assert.equal(data.has(key), false)
+  storage.setItem = write
+  assert.equal(session.retrySave(), true)
+  assert.equal(session.state.saveWarning, '')
+  assert.deepEqual(createGameState(() => storage).state.game.position, { x: 1, y: 0 })
+  const count = writes.length
+  assert.equal(session.retrySave(), false)
+  assert.equal(writes.length, count)
+
+  const external = JSON.stringify({ ...rules.fresh(), gold: 20 })
+  data.set(key, external)
+  assert.equal(session.travelStep('left'), 'unsaved')
+  assert.equal(session.retrySave(), false)
+  assert.match(session.state.saveWarning, /changed elsewhere/)
+  assert.equal(data.get(key), external)
+})

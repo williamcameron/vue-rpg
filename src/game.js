@@ -5,6 +5,7 @@ import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlock
 
 import { decodeExpeditions, expeditionAction, expeditionVictory, failExpedition, expeditionFailureReason } from './expeditions.js'
 import { intentFor, decodeTactics, nextTactics, attackModifier, tacticalRetaliation, intentLabels } from './tactics.js'
+import { decodeHero, heroStyles, validStyle, canChangeStyle } from './hero.js'
 import { decodeStory } from './story.js'
 import { freshStatistics, decodeStatistics, increment } from './progress.js'
 
@@ -14,9 +15,10 @@ export const innHealingCost = 3
 export const maxHp = level => 20 + 2 * (level - 1)
 const starterEquipment = () => ({ weapon: 'wooden-sword', armour: null, shield: null, accessory: null })
 const equipmentBonus = (equipment, stat) => equipmentSlots.reduce((total, slot) => total + (itemDefinitions[equipment[slot]]?.[stat] ?? 0), 0)
-export const attackDamage = (level, equipment = starterEquipment()) => 2 + (level - 1) + equipmentBonus(equipment, 'attack')
-export const defence = equipment => equipmentBonus(equipment, 'defence')
-const retaliation = (s, enemy) => Math.max(1, enemy.damage + (enraged(enemy, s.enemy) ? enemy.rageDamage : 0) - defence(s.equipment))
+export const attackDamage = (level, equipment = starterEquipment(), style) => 2 + (level - 1) + equipmentBonus(equipment, 'attack') + (heroStyles[style]?.attack ?? 0)
+export const defence = (equipment, style) => equipmentBonus(equipment, 'defence') + (heroStyles[style]?.defence ?? 0)
+export const potionHealing = style => itemDefinitions['healing-potion'].heal + (heroStyles[style]?.heal ?? 0)
+const retaliation = (s, enemy) => Math.max(1, enemy.damage + (enraged(enemy, s.enemy) ? enemy.rageDamage : 0) - defence(s.equipment, s.style))
 export const xpThreshold = level => 10 * level * (level - 1)
 
 function advanceLevel(s) {
@@ -29,11 +31,11 @@ export function combatPreview(s) {
   const enemy = s.enemy > 0 ? enemyById(s.enemyId) : null
   if (!enemy || !s.hp) return null
   const intent = intentFor(s)
-  const attack = Math.max(1, attackDamage(s.level, s.equipment) + attackModifier(s) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
+  const attack = Math.max(1, attackDamage(s.level, s.equipment, s.style) + attackModifier(s) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
   const afterAttack = Math.max(0, s.enemy - attack)
   return {
     label: intent ? intentLabels[intent] : 'Normal retaliation',
-    attack, damage: afterAttack ? tacticalRetaliation({ ...s, enemy: afterAttack }, retaliation({ ...s, enemy: afterAttack }, enemy), 'attack') : 0,
+    attack: Math.min(s.enemy, attack), damage: afterAttack ? tacticalRetaliation({ ...s, enemy: afterAttack }, retaliation({ ...s, enemy: afterAttack }, enemy), 'attack') : 0,
     defend: tacticalRetaliation(s, retaliation(s, enemy), 'defend'),
     potion: tacticalRetaliation(s, retaliation(s, enemy), 'potion'),
     counter: s.tactics?.counter === true
@@ -88,6 +90,15 @@ export default {
       }
       // Earlier saves kept total XP but did not level up. Apply earned levels on load.
       advanceLevel(game)
+      if (Object.hasOwn(s, 'hero')) {
+        const hero = decodeHero(s.hero)
+        if (!hero) return null
+        game.hero = hero
+      }
+      if (Object.hasOwn(s, 'style')) {
+        if (!validStyle(s.style) || game.level < 3) return null
+        game.style = s.style
+      }
       if (Object.hasOwn(s, 'statistics')) {
         const statistics = decodeStatistics(s.statistics)
         if (!statistics) return null
@@ -120,6 +131,18 @@ export default {
     } catch (_) { return null }
   },
   load(raw) { return this.decode(raw)?.game ?? this.fresh() },
+  personalise(s, name, avatar) {
+    const hero = decodeHero({ name, avatar })
+    if (!hero || (s.hero?.name === hero.name && s.hero.avatar === hero.avatar)) return false
+    s.hero = hero
+    return true
+  },
+  specialise(s, id) {
+    if (!canChangeStyle(s) || (id !== null && !validStyle(id)) || (s.style ?? null) === id) return false
+    if (id === null) delete s.style
+    else s.style = id
+    return true
+  },
   equip(s, slot, id) {
     if (!s.hp || s.enemy || !validEquipmentChoice(s.inventory, slot, id) || s.equipment[slot] === id) return false
     s.equipment[slot] = id
@@ -204,7 +227,7 @@ export default {
     if (!enemy) return
     expeditionAction(s, 'attack', true)
     const intent = intentFor(s)
-    const damage = Math.max(1, attackDamage(s.level, s.equipment) + attackModifier(s) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
+    const damage = Math.max(1, attackDamage(s.level, s.equipment, s.style) + attackModifier(s) - (guarded(enemy, s.enemy) ? enemy.guard : 0))
     s.enemy = Math.max(0, s.enemy - damage)
     if (s.enemy) {
       s.hp = Math.max(0, s.hp - tacticalRetaliation(s, retaliation(s, enemy), 'attack'))
@@ -243,7 +266,7 @@ export default {
     if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
     const enemy = combatEnemy(s)
     expeditionAction(s, 'potion', !!enemy)
-    s.hp = Math.min(maxHp(s.level), s.hp + itemDefinitions['healing-potion'].heal)
+    s.hp = Math.min(maxHp(s.level), s.hp + potionHealing(s.style))
     if (enemy) {
       const intent = intentFor(s)
       s.hp = Math.max(0, s.hp - tacticalRetaliation(s, retaliation(s, enemy), 'potion'))

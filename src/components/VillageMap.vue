@@ -16,7 +16,7 @@
           <span v-if="objective?.region === location && objective.x === x && objective.y === y" class="objective-marker">★</span>
           <span v-if="isClue(x, y)" class="clue-marker">◆</span>
           <span v-if="route.some(step => step.x === x && step.y === y)" class="route-dot"></span>
-          <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker" :class="{ stepping: animate && walking }"><PixelSprite name="player" /></span>
+          <span v-if="displayPosition.x === x && displayPosition.y === y" class="player-marker" :class="{ stepping: animate && walking }"><PixelSprite :name="heroSprite" /></span>
         </div>
       </template>
     </div>
@@ -38,7 +38,7 @@
       </p>
       <details class="map-details"><summary>Map legend &amp; coordinates</summary>
       <div class="map-legend">
-        <span><i class="legend-player"><PixelSprite name="player" /></i> You</span>
+        <span><i class="legend-player"><PixelSprite :name="heroSprite" /></i> You</span>
         <span><i class="gate-legend">⇄</i> Open gate</span>
         <span v-if="nextGate"><i class="gate-legend locked">🔒</i> Locked gate</span>
         <span v-if="clue?.region === location"><i class="clue-legend">◆</i> Discovery</span>
@@ -74,7 +74,7 @@ export default {
   name: 'VillageMap',
   components: { PixelSprite },
   emits: ['select-tile', 'walk', 'cancel'],
-  props: { clue: { type: Object, default: null }, disabled: Boolean, walking: Boolean, animate: Boolean, route: { type: Array, default: () => [] }, destination: { type: Object, default: null }, objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
+  props: { heroSprite: { type: String, default: 'player' }, clue: { type: Object, default: null }, disabled: Boolean, walking: Boolean, animate: Boolean, route: { type: Array, default: () => [] }, destination: { type: Object, default: null }, objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
   data() { return { tiles: villageTiles, regionNames, villageInn, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
   methods: {
     selectTile(x, y) {
