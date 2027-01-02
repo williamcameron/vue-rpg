@@ -149,7 +149,7 @@
             </div>
             <div v-if="combatIntent" class="intent-preview" role="status">
               <strong>{{ combatIntent.label }}</strong>
-              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: restore up to {{ potionAmount }} HP, take {{ combatIntent.potion }}</p>
+              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: <template v-if="game.hp === maximumHealth">already at full health</template><template v-else-if="combatIntent.potionHp <= game.hp">no net healing this turn</template><template v-else>+{{ combatIntent.potionHp - game.hp }} HP net ({{ combatIntent.potion }} damage)</template></p>
               <p v-if="combatIntent.counter">Counter ready: +2 damage if your next combat action is Attack; another action loses the bonus.</p>
             </div>
             <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Phase 2 · Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Phase 1 · Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
@@ -160,7 +160,7 @@
               <button v-if="canExplore && !inRuin" :class="{ secondary: game.location === 'Village' && guidance?.marker?.name }" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
               <button ref="attackButton" v-if="activeEnemy && game.hp" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
               <button v-if="activeEnemy && game.hp" class="secondary" @click="act('defend')">Defend</button>
-              <button class="secondary" v-if="canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] }})</button>
+              <button class="secondary" v-if="activeEnemy || canUsePotion" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] ?? 0 }})</button>
               <button v-if="activeEnemy && game.hp" class="secondary" @click="act('flee')">Flee</button>
               <button v-if="canEnterCave" class="secondary" @click="act('enterCave')">Enter Goblin Cave</button>
               <button v-if="canEnterIronpeak" class="secondary" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
@@ -389,7 +389,7 @@
               <div><span>{{ itemDefinitions[item].name }}</span><small>{{ itemDefinitions[item].type }}<template v-if="equipmentSlots.some(slot => game.equipment[slot] === item)"> · Equipped</template> · {{ itemDefinitions[item].description }}</small></div><strong>×{{ quantity }}</strong>
             </li>
           </ul>
-          <p class="muted">Use healing potions when injured to restore up to {{ potionAmount }} HP, in or out of combat. During combat the enemy strikes back.</p>
+          <p class="muted">Use healing potions when injured to restore up to {{ potionAmount }} HP, in or out of combat. During combat, enemy damage is included in the healing preview; a potion can only be used if it improves your health.</p>
         </details>
         <details class="kit panel" aria-labelledby="progress-heading-summary">
           <summary id="progress-heading-summary">Achievements</summary>

@@ -103,9 +103,9 @@ test('combat turns persist potion use and ignore blocked actions', () => {
   assert.equal(session.act('potion'), null)
   assert.equal(writes, encounterWrites)
   assert.equal(session.act('defend'), 'You defended and took 1 damage.')
-  assert.equal(session.act('potion'), 'You used a healing potion. After the enemy strike, you have 18 health.')
+  assert.equal(session.act('potion'), 'You used a healing potion and recovered 1 health after the enemy strike. You have 20 health.')
   const reloaded = createGameState(() => storage)
-  assert.equal(reloaded.state.game.hp, 18)
+  assert.equal(reloaded.state.game.hp, 20)
   assert.equal(reloaded.state.game.enemy, 9)
   assert.equal(reloaded.state.game.inventory['healing-potion'], 0)
   const potionWrites = writes

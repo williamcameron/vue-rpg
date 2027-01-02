@@ -30,9 +30,9 @@ export function describeAction(action, before, after) {
     return `You defended and took ${before.hp - after.hp} damage.${after.tactics?.counter ? ' Counter ready: +2 damage if your next combat action is Attack.' : before.tactics?.counter ? ' Prepared counter lost.' : ''}`
   }
   if (action === 'potion' && after.inventory['healing-potion'] < before.inventory['healing-potion']) {
-    return before.enemy
-      ? intentFor(before) === 'recover' ? `You used a healing potion while the enemy recovered. You have ${after.hp} health.${before.tactics?.counter ? ' Prepared counter lost.' : ''}` : `You used a healing potion. After the enemy strike, you have ${after.hp} health.`
-      : `You used a healing potion and recovered ${after.hp - before.hp} health.`
+    if (!before.enemy) return `You used a healing potion and recovered ${after.hp - before.hp} health.`
+    const timing = intentFor(before) === 'recover' ? 'while the enemy recovered' : 'after the enemy strike'
+    return `You used a healing potion and recovered ${after.hp - before.hp} health ${timing}. You have ${after.hp} health.${before.tactics?.counter ? ' Prepared counter lost.' : ''}`
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
   if (action === 'enterCave' && after.location === 'Cave' && before.location !== 'Cave') return 'Entered Goblin Cave.'

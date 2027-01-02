@@ -23,6 +23,10 @@ export const attackDamage = (level, equipment = starterEquipment(), style) => 2 
 export const defence = (equipment, style, level = 1) => equipmentBonus(equipment, 'defence') + (heroStyles[style]?.defence ?? 0) + masteryDefence(level)
 export const potionHealing = style => itemDefinitions['healing-potion'].heal + (heroStyles[style]?.heal ?? 0)
 const retaliation = (s, enemy) => Math.max(1, enemy.damage + (enraged(enemy, s.enemy) ? enemy.rageDamage : 0) - defence(s.equipment, s.style, s.level))
+// Resolve healing and retaliation together before capping health; never spend a
+// potion on a turn that cannot leave the hero healthier.
+const potionDamage = (s, enemy) => enemy ? tacticalRetaliation(s, retaliation(s, enemy), 'potion') : 0
+const potionHealth = (s, enemy) => Math.max(0, Math.min(maxHp(s.level), s.hp + potionHealing(s.style) - potionDamage(s, enemy)))
 export const xpThreshold = level => 10 * level * (level - 1)
 
 export function advanceLevel(s) {
@@ -41,7 +45,7 @@ export function combatPreview(s) {
     label: intent ? intentLabels[intent] : 'Normal retaliation',
     attack: Math.min(s.enemy, attack), damage: afterAttack ? tacticalRetaliation({ ...s, enemy: afterAttack }, retaliation({ ...s, enemy: afterAttack }, enemy), 'attack') : 0,
     defend: tacticalRetaliation(s, retaliation(s, enemy), 'defend'),
-    potion: tacticalRetaliation(s, retaliation(s, enemy), 'potion'),
+    potion: potionDamage(s, enemy), potionHp: potionHealth(s, enemy),
     counter: s.tactics?.counter === true
   }
 }
@@ -270,21 +274,16 @@ export default {
     if (!s.hp) { increment(s, 'defeats'); failExpedition(s, 'Defeated in combat.'); this.rest(s) }
   },
   canUsePotion(s) {
-    const quantity = s.inventory['healing-potion']
-    return s.hp > 0 && s.hp < maxHp(s.level) && (!s.enemy || !!combatEnemy(s)) &&
-      Number.isSafeInteger(quantity) && quantity > 0
+    const quantity = s.inventory['healing-potion'], enemy = combatEnemy(s)
+    return s.hp > 0 && s.hp < maxHp(s.level) && (!s.enemy || !!enemy) &&
+      Number.isSafeInteger(quantity) && quantity > 0 && potionHealth(s, enemy) > s.hp
   },
   potion(s) {
     if (!this.canUsePotion(s) || !removeItem(s.inventory, 'healing-potion')) return
     const enemy = combatEnemy(s)
     expeditionAction(s, 'potion', !!enemy)
-    s.hp = Math.min(maxHp(s.level), s.hp + potionHealing(s.style))
-    if (enemy) {
-      const intent = intentFor(s)
-      s.hp = Math.max(0, s.hp - tacticalRetaliation(s, retaliation(s, enemy), 'potion'))
-      nextTactics(s, 'potion', intent)
-    }
-    if (!s.hp) { increment(s, 'defeats'); failExpedition(s, 'Defeated in combat.'); this.rest(s) }
+    s.hp = potionHealth(s, enemy)
+    if (enemy) nextTactics(s, 'potion', intentFor(s))
   },
   flee(s) {
     if (!combatEnemy(s)) return
