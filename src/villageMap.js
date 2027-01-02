@@ -88,7 +88,7 @@ export const villageTiles = {
 }
 
 export function regionTileAt(location, x, y) {
-  if (!Object.hasOwn(regionRows, location) || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0) return null
+  if (typeof location !== 'string' || !Object.hasOwn(regionRows, location) || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0) return null
   return villageTiles[regionRows[location][y]?.[x]] ?? null
 }
 
@@ -97,9 +97,7 @@ export function regionDisplayPosition(location, position) {
 }
 
 export function atRegionGate(location, position) {
-  if (!Object.hasOwn(regionRows, location)) return false
-  const { x, y } = regionDisplayPosition(location, position)
-  return x === 0 && y === 0
+  return typeof location === 'string' && Object.hasOwn(regionRows, location) && position?.x === 0 && position?.y === 0
 }
 
 export function villageTileAt(x, y) {

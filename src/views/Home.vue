@@ -149,7 +149,7 @@
             </div>
             <div v-if="combatIntent" class="intent-preview" role="status">
               <strong>{{ combatIntent.label }}</strong>
-              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: <template v-if="game.hp === maximumHealth">already at full health</template><template v-else-if="combatIntent.potionHp <= game.hp">no net healing this turn</template><template v-else>+{{ combatIntent.potionHp - game.hp }} HP net ({{ combatIntent.potion }} damage)</template></p>
+              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: <template v-if="game.hp === maximumHealth">already at full health</template><template v-else-if="!game.inventory['healing-potion']">none available</template><template v-else-if="combatIntent.potionHp <= game.hp">no net healing this turn</template><template v-else>+{{ combatIntent.potionHp - game.hp }} HP net ({{ combatIntent.potion }} damage)</template></p>
               <p v-if="combatIntent.counter">Counter ready: +2 damage if your next combat action is Attack; another action loses the bonus.</p>
             </div>
             <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Phase 2 · Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Phase 1 · Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
@@ -700,9 +700,9 @@ export default {
         this.movementStatus = 'Walk stopped. The destination is no longer reachable.'
         return
       }
-      if (step === 'unsaved') {
+      if (step === 'unsaved' || step === 'paused') {
         this.stopWalk()
-        this.movementStatus = 'Walk stopped. The last step exists only in memory; download a backup before reloading.'
+        this.movementStatus = step === 'paused' ? 'Walk stopped. Retry saving before automatic walking.' : 'Walk stopped. The last step exists only in memory; download a backup before reloading.'
         return
       }
       if (!this.travelPath?.length) {

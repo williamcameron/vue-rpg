@@ -9,7 +9,7 @@ export const recipes = {
 }
 
 export function craftIssue(game, id) {
-  if (!Object.hasOwn(recipes, id)) return 'Unknown recipe.'
+  if (typeof id !== 'string' || !Object.hasOwn(recipes, id)) return 'Unknown recipe.'
   if (!canVisitMerchant(game)) return 'Visit Bram outside combat.'
   const recipe = recipes[id]
   if (!Number.isSafeInteger(game.gold) || game.gold < recipe.gold) return 'Not enough gold.'
@@ -24,7 +24,7 @@ export function craftIssue(game, id) {
 }
 
 export function craftWarnings(game, id) {
-  if (!Object.hasOwn(recipes, id)) return []
+  if (typeof id !== 'string' || !Object.hasOwn(recipes, id)) return []
   const recipe = recipes[id]
   const reserved = {}
   for (const [questId, quest] of Object.entries(questDefinitions)) {

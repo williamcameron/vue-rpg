@@ -56,7 +56,7 @@ export function guarded(enemy, hp) {
   return !!enemy?.guard && hp > enemy.maxHp / 2
 }
 export function enemyAt(location, x, y) {
-  if (!Object.hasOwn(regionEncounters, location)) return undefined
+  if (typeof location !== 'string' || !Object.hasOwn(regionEncounters, location)) return undefined
   const site = regionEncounters[location].find(site => site.x === x && site.y === y)
   return enemyById(site?.enemyId)
 }

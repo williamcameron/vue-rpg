@@ -160,6 +160,7 @@ export function createGameState(getStorage = () => window.localStorage) {
     },
     move,
     travelStep(direction) {
+      if (state.saveWarning) return 'paused'
       if (!move(direction)) return 'blocked'
       return state.saveWarning ? 'unsaved' : 'moved'
     },

@@ -58,8 +58,8 @@ All active runs fail on defeat or leaving an active encounter. A valid action th
 
 ## Saves and accessibility
 
-- Version 1 saves migrate to version 2; newer optional fields preserve older saves. Local progress uses `vue-rpg-save`, with the previous valid snapshot in `vue-rpg-save-backup` and corrupt originals in `vue-rpg-save-recovery`.
-- External changes or conflicting recovery copies block overwrites. Storage errors are visible. JSON backup export/import and reset are available under Settings & saves; import validates schema and a 1 MiB limit. Confirm before replacing or resetting.
+- Version 1 saves migrate to version 2; missing or invalid legacy coordinates resolve to the region entrance, or the correct encounter site for an active battle. Version 2 imports require a string region ID, walkable map position and an encounter at its actual site (ruins use their own room validation); invalid imports leave the current adventure unchanged. Newer optional fields preserve older valid saves. Local progress uses `vue-rpg-save`, with the previous valid snapshot in `vue-rpg-save-backup` and corrupt originals in `vue-rpg-save-recovery`.
+- External changes or conflicting recovery copies block overwrites. Storage errors are visible. Automatic walking pauses before any subsequent step while a save warning persists; manual movement and explicit retry remain available. JSON backup export/import and reset are available under Settings & saves; import validates schema and a 1 MiB limit. Confirm before replacing or resetting.
 - Original pixel sprites, optional non-musical combat sound and reduced-motion-aware animation. Preferences are stored separately. Achievements derive from persisted statistics and milestones.
 - Keyboard and touch controls, visible focus, accessible status text and a compact responsive HUD remain core requirements.
 
