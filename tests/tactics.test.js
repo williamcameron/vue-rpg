@@ -113,6 +113,11 @@ test('late enemy patterns forecast actual damage, defensive counters, recovery a
       for (const action of ['attack', 'defend', 'potion']) {
         const next = structuredClone(game)
         rules[action](next)
+        if (action === 'potion' && preview.potionHp <= game.hp) {
+          assert.deepEqual(next, game)
+          continue
+        }
+        if (action === 'potion') assert.equal(next.hp, preview.potionHp)
         if (action === 'attack') assert.equal(game.enemy - next.enemy, preview.attack)
         const startingHp = action === 'potion' ? 28 : game.hp
         assert.equal(startingHp - next.hp, action === 'attack' ? preview.damage : preview[action])

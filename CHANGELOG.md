@@ -2,6 +2,8 @@
 
 ## 2027-01-02
 
+- Fix healing potions that were wasted near maximum health in combat: calculate net healing before the HP cap, show the actual gain and block no-benefit uses without spending supplies or turns ([#185](https://github.com/williamcameron/vue-rpg/issues/185)).
+
 - Add Echoing ruins, a seeded, repeatable post-campaign expedition with two layouts, safer and riskier routes, lore, guardian battles, persisted room progress and one-time rewards ([#173](https://github.com/williamcameron/vue-rpg/issues/173)).
 - Extend the hero to level 15 after claiming the final quest, with five mastery levels, extra health and attack, and defence bonuses at levels 12 and 14; preserve existing campaign balance and accumulated XP ([#183](https://github.com/williamcameron/vue-rpg/issues/183)).
 

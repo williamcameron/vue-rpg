@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import rules, { maxHp, xpThreshold } from '../src/game.js'
+import rules, { maxHp, xpThreshold, combatPreview } from '../src/game.js'
 import { createGameState } from '../src/gameState.js'
 import { expeditionTemplates, canStartExpedition, startExpedition, claimExpedition, abandonExpedition, expeditionUnlocked } from '../src/expeditions.js'
 import { regionEncounters } from '../src/enemies.js'
@@ -243,4 +243,66 @@ test('the next valid combat turn beyond the gauntlet limit also warns and cancel
   assert.equal(session.exportSave(), before)
   assert.match(session.act('defend', () => true), /Exceeded the turn limit/)
   assert.equal(session.state.game.expeditions.run.turns, 19)
+})
+
+
+test('level 15 against Crag troll at 47/48 HP: heal the final point, persist once, and block repeat use', () => {
+  const game = champion()
+  game.level = 15
+  game.xp = xpThreshold(15)
+  game.hp = 47
+  game.inventory['healing-potion'] = 3
+  startExpedition(game, 'hunt')
+  place(game, 'crag-troll')
+  rules.explore(game)
+  const { create, data } = fixture(game)
+  const session = create()
+  assert.equal(combatPreview(session.state.game).potion, 1)
+  assert.equal(combatPreview(session.state.game).potionHp, 48)
+  assert.equal(session.act('potion'), 'You used a healing potion and recovered 1 health after the enemy strike. You have 48 health.')
+  const reloaded = create()
+  assert.equal(reloaded.state.game.hp, 48)
+  assert.equal(reloaded.state.game.inventory['healing-potion'], 2)
+  assert.equal(reloaded.state.game.enemy, 52)
+  assert.equal(reloaded.state.game.expeditions.run.turns, 1)
+  const before = [...data]
+  for (let i = 0; i < 3; i++) assert.equal(reloaded.act('potion'), null)
+  assert.deepEqual([...data], before)
+  assert.equal(reloaded.state.game.expeditions.run.turns, 1)
+})
+
+test('non-beneficial potions do not consume inventory, turns, saves or forfeit a purity run', () => {
+  for (const shield of [null, 'iron-shield']) {
+    const game = champion()
+    game.hp = 20
+    game.inventory['healing-potion'] = 3
+    game.inventory['iron-shield'] = 1
+    game.equipment.armour = null
+    game.equipment.shield = shield
+    startExpedition(game, 'purity')
+    place(game, 'crag-troll')
+    rules.explore(game)
+    const { data, create } = fixture(game)
+    const session = create()
+    const preview = combatPreview(session.state.game)
+    assert.equal(preview.potion, shield ? 8 : 9)
+    assert.ok(preview.potionHp <= game.hp)
+    const before = session.exportSave(), storageBefore = [...data]
+    assert.equal(rules.canUsePotion(session.state.game), false)
+    assert.equal(session.act('potion', () => assert.fail('invalid action must not require confirmation')), null)
+    assert.equal(session.exportSave(), before)
+    assert.deepEqual([...data], storageBefore)
+    assert.equal(session.state.game.expeditions.run.status, 'active')
+    assert.equal(session.state.game.expeditions.run.turns, 0)
+
+    // Wayfarer's existing bonus can still make the same turn worthwhile.
+    const wayfarer = { ...game, style: 'wayfarer' }
+    const changed = fixture(wayfarer).create()
+    const gain = 12 - preview.potion
+    assert.equal(combatPreview(changed.state.game).potionHp, 20 + gain)
+    assert.equal(rules.canUsePotion(changed.state.game), true)
+    assert.match(changed.act('potion', () => true), /Expedition failed: Used a potion/)
+    assert.equal(changed.state.game.hp, 20 + gain)
+    assert.equal(changed.state.game.inventory['healing-potion'], 2)
+  }
 })

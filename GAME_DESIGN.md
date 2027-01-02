@@ -13,7 +13,7 @@ An original single-player, local-first fantasy RPG. Explore, fight, earn equipme
 
 Start at level 1 with 20 health, a wooden sword and a healing potion. Gain levels at cumulative XP thresholds of 10 × level × (level − 1), up to level 10 during the campaign. Claim the final quest reward to unlock mastery levels 11–15 (2,100 cumulative XP for level 15); stored XP counts immediately. Each level adds 2 maximum HP and 1 attack, preserving missing health. Mastery levels 12 and 14 each add 1 defence; equipment and specialisation bonuses stack with these stats.
 
-Attacks reduce enemy health, with retaliation unless the enemy falls or is recovering. Defending reduces incoming damage. Potions restore up to 8 HP and consume a combat turn if used in battle. Fleeing ends the encounter without rewards. Defeat returns the player to the village at full health, without losing previous loot. Free Return & rest is available; the inn offers healing for 3 gold while preserving the player's location.
+Attacks reduce enemy health, with retaliation unless the enemy falls or is recovering. Defending reduces incoming damage. Potions restore up to 8 HP (12 for Wayfarer) and consume a combat turn if used in battle. Apply the enemy’s retaliation before capping the combined health change. Potions are unavailable at full health or when the predicted turn would provide no net healing. Fleeing ends the encounter without rewards. Defeat returns the player to the village at full health, without losing previous loot. Free Return & rest is available; the inn offers healing for 3 gold while preserving the player's location.
 
 Three tactical enemies have predictable cycles:
 

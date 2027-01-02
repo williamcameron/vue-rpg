@@ -9,7 +9,7 @@
         <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter to encounter a goblin with 9 health. After battle, walk to marked enemy sites to encounter goblins, moss slimes, wild wolves, thorn wisps and stone beetles.</li>
         <li><strong>Attack:</strong> deal 3 damage at level 1 with the starter sword, increasing by 1 per level plus equipment bonuses. Surviving enemies strike back according to their type; check their remaining health before attacking again.</li>
         <li><strong>Defend:</strong> take half the enemy's damage after defence, rounded up, for this turn.</li>
-        <li><strong>Use healing potion:</strong> while injured, spend one potion to restore up to 8 health. In combat, the enemy then strikes back; outside combat you heal without retaliation.</li>
+        <li><strong>Use healing potion:</strong> while injured, restore up to 8 health (12 as Wayfarer). In combat, the preview includes retaliation and the health cap; potions are unavailable if they would not increase your health. Outside combat you heal without retaliation.</li>
         <li><strong>Flee:</strong> end the encounter without rewards and resume exploring from your current tile.</li>
         <li><strong>Return through gate:</strong> walk back to tile (0, 0) in the forest to return to the village without restoring health, from the cave entrance to return to the forest, from Ironpeak to return to Goblin Cave, or from Dark Citadel to return to Ironpeak Pass. You cannot travel through the gate during combat.</li>
         <li><strong>Village inn:</strong> walk beside the inn at tile (5, 1) to restore missing health for 3 gold without changing your position. The free Return &amp; rest action still returns you to the village gate.</li>
