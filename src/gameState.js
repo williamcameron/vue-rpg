@@ -88,7 +88,7 @@ export function createGameState(getStorage = () => window.localStorage) {
   return {
     state: readonly(state),
     act(action, confirmForfeit = () => true) {
-      if (!['explore', 'attack', 'defend', 'potion', 'flee', 'rest', 'leave', 'enterCave', 'enterIronpeak', 'enterCitadel', 'healAtInn'].includes(action)) return null
+      if (!['explore', 'attack', 'defend', 'potion', 'flee', 'rest', 'leave', 'enterForest', 'enterCave', 'enterIronpeak', 'enterCitadel', 'healAtInn'].includes(action)) return null
       const warning = rules.expeditionWarning(state.game, action)
       if (warning && !confirmForfeit(warning)) return null
       const before = { ...state.game, inventory: { ...state.game.inventory } }

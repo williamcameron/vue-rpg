@@ -83,14 +83,17 @@
                :aria-label="regionNames[game.location] + ' movement'" role="region" :aria-describedby="guidance ? 'map-objective movement-help' : 'movement-help'" @keydown="handleMovementKey">
             <div v-if="guidance" id="map-objective" class="map-objective">
               <span>★ {{ guidance.text }}<span v-if="guidance.progress"> · {{ guidance.progress }}</span><span v-if="guidance.travel"> · {{ guidance.travel }}</span><strong v-if="routeHint">{{ routeHint.text }}</strong></span>
-              <button class="secondary guide-dismiss" aria-label="Hide journey guide" @click="dismissGuide">Hide</button>
+              <div class="guide-actions">
+                <button v-if="objectiveWalk?.length" class="secondary" :disabled="walking || !!session.saveWarning" @click="previewObjective">Walk to objective · {{ objectiveWalk.length }} {{ objectiveWalk.length === 1 ? 'step' : 'steps' }}</button>
+                <button class="secondary guide-dismiss" aria-label="Hide journey guide" @click="dismissGuide">Hide</button>
+              </div>
             </div>
-            <VillageMap :hero-sprite="heroSprite" :clue="nextStoryClue" :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
+            <VillageMap ref="map" :hero-sprite="heroSprite" :clue="nextStoryClue" :objective="guidance?.marker" :destination="destination" :route="travelPath || []" :walking="walking" :disabled="!game.hp || !!game.enemy" :animate="preferences.motion" @select-tile="selectDestination" @walk="startWalk" @cancel="cancelWalk" :position="game.position" :location="game.location" :enemy="activeEnemy" :cave-unlocked="caveUnlocked" :ironpeak-unlocked="ironpeakUnlocked" :boss-defeated="bossDefeated" :citadel-unlocked="citadelUnlocked" :final-boss-defeated="finalBossDefeated" />
             <p id="movement-help" class="movement-help">{{ game.enemy ? 'Finish the encounter or return and rest before moving.' : !game.hp ? 'Return and rest before moving.' : 'Focus this area and use arrow keys or WASD, tap a direction, or select a destination.' }}</p>
             <div v-if="!activeEnemy" class="movement-controls" role="group" aria-label="Move around region">
-              <button v-for="direction in ['up', 'left', 'down', 'right']" :key="direction"
-                      class="secondary" :class="{ suggested: routeHint?.direction === direction }" :disabled="!game.hp || !!game.enemy" :aria-label="'Move ' + direction" @click="move(direction)">
-                {{ direction }}
+              <button v-for="(arrow, direction) in { up: '↑', left: '←', down: '↓', right: '→' }" :key="direction"
+                      class="secondary" :class="['direction-' + direction, { suggested: routeHint?.direction === direction }]" :disabled="!game.hp || !!game.enemy" :aria-label="'Move ' + direction" @click="move(direction)">
+                <span aria-hidden="true">{{ arrow }}</span>
               </button>
             </div>
             <p class="movement-status" role="status">{{ movementStatus }}</p>
@@ -149,7 +152,6 @@
             </div>
             <div v-if="combatIntent" class="intent-preview" role="status">
               <strong>{{ combatIntent.label }}</strong>
-              <p>Attack: {{ combatIntent.attack }} damage · Take {{ combatIntent.damage }} | Defend: take {{ combatIntent.defend }} | Potion: <template v-if="game.hp === maximumHealth">already at full health</template><template v-else-if="!game.inventory['healing-potion']">none available</template><template v-else-if="combatIntent.potionHp <= game.hp">no net healing this turn</template><template v-else>+{{ combatIntent.potionHp - game.hp }} HP net ({{ combatIntent.potion }} damage)</template></p>
               <p v-if="combatIntent.counter">Counter ready: +2 damage if your next combat action is Attack; another action loses the bonus.</p>
             </div>
             <p v-if="activeEnemy?.rageDamage" class="boss-warning" role="status">{{ bossEnraged ? 'Phase 2 · Enraged! Retaliation damage increased by ' + activeEnemy.rageDamage + '.' : bossGuarded ? 'Phase 1 · Guarded: reduces incoming damage by ' + activeEnemy.guard + '. Enrages at half health.' : 'Boss: enrages at half health. Prepare armour and potions.' }}</p>
@@ -157,10 +159,20 @@
               Victory rewards: {{ activeEnemy.rewards.gold }} gold · {{ activeEnemy.rewards.xp }} XP<span v-for="(quantity, item) in activeEnemy.rewards.loot" :key="item"> · {{ quantity }} {{ itemDefinitions[item].name.toLowerCase() }}</span>
             </p>
             <div class="actions">
-              <button v-if="canExplore && !inRuin" :class="{ secondary: game.location === 'Village' && guidance?.marker?.name }" @click="act('explore')">{{ game.location === 'Village' ? 'Enter forest' : availableEnemy ? 'Encounter ' + availableEnemy.name : 'Explore ' + regionNames[game.location] }}</button>
-              <button ref="attackButton" v-if="activeEnemy && game.hp" @click="act('attack')">{{ activeEnemy ? 'Attack ' + activeEnemy.name : 'Attack' }}</button>
-              <button v-if="activeEnemy && game.hp" class="secondary" @click="act('defend')">Defend</button>
-              <button class="secondary" v-if="activeEnemy || canUsePotion" :disabled="!canUsePotion" @click="act('potion')">Use healing potion ({{ game.inventory['healing-potion'] ?? 0 }})</button>
+              <button v-if="canEnterForest" :class="{ secondary: !!guidance?.marker?.name }" @click="act('enterForest')">Enter Whispering Forest</button>
+              <button v-if="canExplore && !inRuin" @click="act('explore')">Encounter {{ availableEnemy.name }}</button>
+              <button ref="attackButton" v-if="combatIntent" class="combat-choice" :class="{ 'finishing-blow': combatIntent.attack === game.enemy }" @click="act('attack')">
+                <span>Attack {{ activeEnemy.name }}</span>
+                <small>{{ combatIntent.attack }} damage · <template v-if="combatIntent.attack === game.enemy">Finishing blow, no retaliation</template><template v-else>Take {{ combatIntent.damage }} damage<template v-if="combatIntent.damage >= game.hp"> · Lethal</template></template></small>
+              </button>
+              <button v-if="combatIntent" class="secondary combat-choice" @click="act('defend')">
+                <span>Defend</span>
+                <small>Take {{ combatIntent.defend }} damage<template v-if="combatIntent.defend >= game.hp"> · Lethal</template><template v-else-if="defendPreparesCounter"> · Prepare counter</template></small>
+              </button>
+              <button class="secondary" :class="{ 'combat-choice': !!combatIntent }" v-if="activeEnemy || canUsePotion" :disabled="!canUsePotion" @click="act('potion')">
+                <span>Use healing potion ({{ game.inventory['healing-potion'] ?? 0 }})</span>
+                <small v-if="combatIntent"><template v-if="game.hp === maximumHealth">already at full health</template><template v-else-if="!game.inventory['healing-potion']">none available</template><template v-else-if="combatIntent.potionHp <= game.hp">no net healing this turn</template><template v-else>+{{ combatIntent.potionHp - game.hp }} HP net ({{ combatIntent.potion }} damage)</template></small>
+              </button>
               <button v-if="activeEnemy && game.hp" class="secondary" @click="act('flee')">Flee</button>
               <button v-if="canEnterCave" class="secondary" @click="act('enterCave')">Enter Goblin Cave</button>
               <button v-if="canEnterIronpeak" class="secondary" @click="act('enterIronpeak')">Enter Ironpeak Pass</button>
@@ -287,7 +299,7 @@
           </details>
         </section>
         <section v-if="!inRuin" class="kit guide" aria-label="Journey guide">
-          <div class="world-heading"><h2>Journey guide</h2><button class="secondary" @click="toggleGuide">{{ preferences.hideGuide ? 'Show' : 'Hide' }}</button></div>
+          <div class="world-heading"><h2>Journey guide</h2><button ref="guideVisibility" class="secondary" @click="toggleGuide">{{ preferences.hideGuide ? 'Show' : 'Hide' }}</button></div>
           <template v-if="!preferences.hideGuide">
             <label class="tracking">Track quest
               <select :value="trackedQuest" @change="trackQuest($event.target.value)">
@@ -357,6 +369,8 @@
           <article v-for="[id, quest] in questGroups.active" :key="id" class="quest" tabindex="-1" :aria-labelledby="'quest-title-' + id">
             <div class="world-heading"><h3 :id="'quest-title-' + id">{{ quest.title }}</h3><span class="location-tag">{{ questStatus(id) }}</span></div>
             <p class="muted">{{ quest.description }} Reward: {{ quest.rewardGold }} gold.</p>
+            <button class="secondary track-quest" :aria-pressed="trackedQuest === id" :aria-label="(trackedQuest === id ? 'Stop tracking ' : 'Track ') + quest.title" @click="toggleTrackedQuest(id)">{{ trackedQuest === id ? 'Stop tracking' : 'Track quest' }}</button>
+            <p v-if="!inRuin && trackedQuest === id && preferences.hideGuide" class="muted">Journey guide is hidden. <button class="secondary" @click="showTrackedGuide">Show guide</button></p>
             <ul class="quest-objectives">
               <li v-for="(objective, index) in quest.objectives" :key="index">
                 <span>{{ objective.label }}</span><strong>{{ game.quests[id]?.progress[index] ?? 0 }}/{{ objective.quantity }}</strong>
@@ -437,6 +451,7 @@ import { gameState } from '../gameState.js'
 import { avatars, decodeHero, heroStyles, canChangeStyle } from '../hero.js'
 import rules, { campaignLevelCap, levelLimit, masteryDefence, maxHp, attackDamage, defence, xpThreshold, innHealingCost, combatPreview, potionHealing } from '../game.js'
 import { enemyById, enraged, guarded } from '../enemies.js'
+import { intentFor } from '../tactics.js'
 import { itemDefinitions, equipmentSlots, validEquipmentChoice } from '../items.js'
 import VillageMap from '../components/VillageMap.vue'
 import PixelSprite from '../components/PixelSprite.vue'
@@ -481,6 +496,7 @@ export default {
     nearbyVillagers() { return this.villagers.filter(npc => this.canTalk(npc)) },
     guidance() { return this.inRuin || this.preferences.hideGuide ? null : questGuidance(this.game, this.trackedQuest) },
     travelPath() { return travelRoute(this.game, this.destination) },
+    objectiveWalk() { return travelRoute(this.game, this.guidance?.marker) },
     routeHint() { return objectiveRoute(this.game, this.guidance) },
     trackedQuest() { return this.questGroups.active.some(([id]) => id === this.preferences.trackedQuest) ? this.preferences.trackedQuest : '' },
     world() { return worldRegions(this.game) },
@@ -491,9 +507,11 @@ export default {
     nextLevelXp() { return this.game.level < levelLimit(this.game) ? xpThreshold(this.game.level + 1) : null },
     saveStatus() { return this.session.saveStatus },
     combatIntent() { return combatPreview(this.game) },
+    defendPreparesCounter() { return intentFor(this.game) === 'heavy' && this.combatIntent?.defend < this.game.hp },
     activeEnemy() { return this.game.enemy ? enemyById(this.game.enemyId) : null },
     availableEnemy() { return rules.encounterAt(this.game) },
     caveUnlocked() { return caveUnlocked(this.game) },
+    canEnterForest() { return rules.canEnterForest(this.game) },
     canEnterCave() { return rules.canEnterCave(this.game) },
     ironpeakUnlocked() { return ironpeakUnlocked(this.game) },
     canEnterIronpeak() { return rules.canEnterIronpeak(this.game) },
@@ -591,7 +609,16 @@ export default {
       this.$nextTick(() => this.$refs.movement?.focus({ preventScroll: true }))
     },
     toggleGuide() { this.preferences.hideGuide = !this.preferences.hideGuide; this.persistPreferences() },
-    trackQuest(id) { this.preferences.trackedQuest = id; this.persistPreferences() },
+    showTrackedGuide() {
+      if (this.preferences.hideGuide) this.toggleGuide()
+      this.$nextTick(() => this.$refs.guideVisibility?.focus())
+    },
+    trackQuest(id) {
+      if (id !== '' && !this.questGroups.active.some(([questId]) => questId === id)) return
+      this.preferences.trackedQuest = id
+      this.persistPreferences()
+    },
+    toggleTrackedQuest(id) { this.trackQuest(this.trackedQuest === id ? '' : id) },
     questStatus(id) { return questStatus(this.game, id) },
     npcName(id) { return this.villagers.find(npc => npc.id === id)?.name },
     canAccept(id) { return canAcceptQuest(this.game, id) },
@@ -659,6 +686,12 @@ export default {
       this.talkingTo = npc.id
       this.record(conversation.greeting)
       this.$nextTick(() => this.$refs.conversationHeading?.focus())
+    },
+    previewObjective() {
+      if (this.walking || this.session.saveWarning || !this.objectiveWalk?.length) return
+      const marker = this.guidance.marker
+      this.selectDestination({ ...marker, name: marker.name ?? 'Region gate' })
+      this.$nextTick(() => this.$refs.map?.focusWalk())
     },
     selectDestination(marker) {
       this.stopWalk()
@@ -782,7 +815,7 @@ export default {
         this.combatAnimationKey = 0
         this.lastCombatAction = ''
         this.$nextTick(() => this.$refs.attackButton?.focus())
-      } else if (message && ((inCombat && !this.game.enemy) || (action === 'potion' && !this.canUsePotion) || action === 'healAtInn' || ['enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
+      } else if (message && ((inCombat && !this.game.enemy) || (action === 'potion' && !this.canUsePotion) || action === 'healAtInn' || ['enterForest', 'enterCave', 'enterIronpeak', 'enterCitadel', 'leave', 'rest'].includes(action))) {
         this.$nextTick(() => this.focusPlayfield())
       }
       if (message && inCombat && ['attack', 'defend', 'potion'].includes(action)) {
@@ -906,8 +939,12 @@ progress::-moz-progress-bar { background: #a5c77f; border-radius: 8px; }
 .world-column { display: grid; gap: 16px; min-width: 0; }
 .movement-area:focus-visible { outline: 2px solid #e9d39d; outline-offset: -3px; }
 .movement-help { margin: 12px 14px 8px; color: var(--muted); font-size: .85rem; }
-.movement-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 14px 14px; }
-.movement-controls button { min-width: 44px; min-height: 44px; padding: 8px 4px; text-transform: capitalize; touch-action: manipulation; }
+.movement-controls { display: grid; grid-template-columns: repeat(3, minmax(48px, 1fr)); grid-template-areas: ". up ." "left down right"; gap: 6px; max-width: 224px; margin-inline: auto; padding: 0 8px 4px; }
+.movement-controls button { min-width: 48px; min-height: 48px; padding: 4px; font-size: 1.4rem; line-height: 1; touch-action: manipulation; }
+.direction-up { grid-area: up; }
+.direction-left { grid-area: left; }
+.direction-down { grid-area: down; }
+.direction-right { grid-area: right; }
 .movement-status { min-height: 1.4em; margin: 0 14px 12px; color: #e9d39d; font-size: .85rem; }
 .world-content, .log-panel, .kit { padding: 20px; }
 .side-panel { display: grid; gap: 16px; min-width: 0; }
@@ -1007,7 +1044,6 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .stats { gap: 8px; }
   .stat, .world-content, .log-panel, .kit { padding: 14px; }
   .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .movement-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .save-panel { padding: 14px; }
   .save-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
@@ -1026,8 +1062,11 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .world-content { padding: 10px 14px 14px; }
 .world-content > .world-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .world-content .scene-status { margin: 0 0 8px; min-height: 0; font-size: .9rem; }
-.map-objective { margin: 0; padding: 4px 10px; background: #263c2f; color: #f7e5ab; font-size: .85rem; display: flex; align-items: center; gap: 8px; }
-.map-objective > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.map-objective { margin: 0; padding: 6px 10px; background: #263c2f; color: #f7e5ab; font-size: .85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.guide-actions button { padding: 6px 10px; font-size: .8rem; }
+.track-quest[aria-pressed="true"] { border-color: #e9d39d; color: #ffe5aa; }
+.map-objective > span { flex: 1 1 170px; min-width: 0; overflow-wrap: anywhere; }
 .map-objective strong { display: block; color: #dce9b6; }
 .guide-dismiss { flex-shrink: 0; padding: 6px 10px; font-size: .8rem; }
 .movement-controls button.suggested { border-color: #f5d784; background: #46533b; color: #fff0b0; }
@@ -1058,11 +1097,9 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
   .world-column { min-width: 0; }
 }
 @media (max-width: 480px) {
-  .movement-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .stat { padding: 6px 8px; }
   .actions { display: flex; }
   .actions button { flex: 1 1 auto; }
-  .movement-controls { gap: 4px; padding-inline: 8px; }
   .movement-help { font-size: .78rem; }
   .guide-dismiss { padding-inline: 8px; }
 }
@@ -1083,6 +1120,9 @@ button:disabled { background: #293c32; color: #a2b2a4; border-color: #3f5547; cu
 .style-options small { color: var(--muted); }
 .intent-preview { padding: 10px 12px; margin-bottom: 10px; border-left: 3px solid #e9d39d; background: #2c352b; color: #f6e6b7; font-size: .85rem; }
 .intent-preview p { margin: 3px 0; }
+.combat-choice { display: grid; gap: 3px; text-align: left; flex: 1 1 155px; min-width: 0; overflow-wrap: anywhere; }
+.combat-choice small { display: block; font-size: .78rem; font-weight: 500; line-height: 1.35; }
+.combat-choice.finishing-blow { border: 2px solid #a2792c; }
 .save-warning { padding: 10px 14px; background: #492c26; border-bottom: 2px solid #f0ae85; color: #fff0d9; overflow-wrap: anywhere; }
 .save-warning p { margin: 0 0 6px; font-size: .85rem; }
 .dialogue-scene, .story-scene { margin-top: 12px; border: 1px solid #657958; border-radius: 7px; padding: 10px; background: #23392e; overflow-wrap: anywhere; }

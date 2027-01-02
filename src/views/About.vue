@@ -6,7 +6,7 @@
       <h2>How to play</h2>
       <p>In any of the five regions, focus the map movement area or a direction button and use arrow keys or WASD, or tap the direction buttons. Trees, buildings, the well and rock walls block movement. Snow, flagstones and paths are walkable; citadel battlements block movement. Walk next to a building marked with an exclamation point to talk to Elder Mira or Merchant Bram; conversations appear in your adventure log.</p>
       <ol>
-        <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter to encounter a goblin with 9 health. After battle, walk to marked enemy sites to encounter goblins, moss slimes, wild wolves, thorn wisps and stone beetles.</li>
+        <li><strong>Enter forest:</strong> stand on the marked gate at tile (0, 0) and enter safely. Choose Encounter Goblin to fight the goblin with 9 health, or walk to other marked enemy sites to encounter goblins, moss slimes, wild wolves, thorn wisps and stone beetles.</li>
         <li><strong>Attack:</strong> deal 3 damage at level 1 with the starter sword, increasing by 1 per level plus equipment bonuses. Surviving enemies strike back according to their type; check their remaining health before attacking again.</li>
         <li><strong>Defend:</strong> take half the enemy's damage after defence, rounded up, for this turn.</li>
         <li><strong>Use healing potion:</strong> while injured, restore up to 8 health (12 as Wayfarer). In combat, the preview includes retaliation and the health cap; potions are unavailable if they would not increase your health. Outside combat you heal without retaliation.</li>

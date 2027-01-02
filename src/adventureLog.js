@@ -35,6 +35,7 @@ export function describeAction(action, before, after) {
     return `You used a healing potion and recovered ${after.hp - before.hp} health ${timing}. You have ${after.hp} health.${before.tactics?.counter ? ' Prepared counter lost.' : ''}`
   }
   if (action === 'flee' && before.enemy && !after.enemy) return 'You fled the encounter.'
+  if (action === 'enterForest' && before.location === 'Village' && after.location === 'Forest') return 'Entered Whispering Forest.'
   if (action === 'enterCave' && after.location === 'Cave' && before.location !== 'Cave') return 'Entered Goblin Cave.'
   if (action === 'enterIronpeak' && after.location === 'Ironpeak' && before.location !== 'Ironpeak') return 'Entered Ironpeak Pass.'
   if (action === 'enterCitadel' && after.location === 'Citadel' && before.location !== 'Citadel') return 'Entered Dark Citadel.'

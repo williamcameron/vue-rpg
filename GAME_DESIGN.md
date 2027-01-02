@@ -4,8 +4,8 @@ An original single-player, local-first fantasy RPG. Explore, fight, earn equipme
 
 ## Core loop
 
-- Move one tile at a time using keyboard or touch. Terrain determines collision; gates connect regions. Encounter sites require an explicit action, and movement is blocked during combat.
-- The optional Journey guide tracks an eligible quest or suggests the next main milestone. It highlights an objective, the appropriate gate, or a walkable direction to it. NPC interactions require orthogonal adjacency; guidance never moves the player automatically.
+- Move one tile at a time using keyboard or the four-direction touch pad. Terrain determines collision; gates connect regions. Entering the Forest from Oakwood is a separate action that preserves HP, gold and inventory; encounter the goblin at the forest gate explicitly. Routes to villagers and the inn stop on adjacent walkable tiles. Encounter sites require an explicit action, and movement is blocked during combat.
+- The optional Journey guide tracks an eligible quest or suggests the next main milestone. If that milestone is level-gated, show remaining XP, prefer an eligible regional side quest and otherwise suggest a repeatable enemy in an unlocked region. The journal can change the tracked quest directly. Walk to objective previews a route using the same confirmation as tile selection. NPC and inn interactions require orthogonal adjacency; guidance never moves or interacts automatically.
 - Accept quests from villagers, fulfill objectives with actual victories and earned loot, deliver items, and return to the giver to claim rewards once. The journal shows locked, active and claimed quests.
 - Equip owned weapons, armour, shields and accessories to modify combat stats. Equipment remains in inventory. Merchant Bram buys surplus loot and sells supplies; his workshop crafts three accessory sidegrades (Thorn band, Shell ward, Trail charm). Transactions protect the last equipped copy, validate costs and quantities, and warn about materials required for quest delivery.
 
@@ -13,7 +13,7 @@ An original single-player, local-first fantasy RPG. Explore, fight, earn equipme
 
 Start at level 1 with 20 health, a wooden sword and a healing potion. Gain levels at cumulative XP thresholds of 10 × level × (level − 1), up to level 10 during the campaign. Claim the final quest reward to unlock mastery levels 11–15 (2,100 cumulative XP for level 15); stored XP counts immediately. Each level adds 2 maximum HP and 1 attack, preserving missing health. Mastery levels 12 and 14 each add 1 defence; equipment and specialisation bonuses stack with these stats.
 
-Attacks reduce enemy health, with retaliation unless the enemy falls or is recovering. Defending reduces incoming damage. Potions restore up to 8 HP (12 for Wayfarer) and consume a combat turn if used in battle. Apply the enemy’s retaliation before capping the combined health change. Potions are unavailable at full health or when the predicted turn would provide no net healing. Fleeing ends the encounter without rewards. Defeat returns the player to the village at full health, without losing previous loot. Free Return & rest is available; the inn offers healing for 3 gold while preserving the player's location.
+Attacks reduce enemy health, with retaliation unless the enemy falls or is recovering. Defending reduces incoming damage. Combat action buttons show the corresponding preview: damage, lethal retaliation, guaranteed finishing blows, counter preparation and net potion healing. Potions restore up to 8 HP (12 for Wayfarer) and consume a combat turn if used in battle. Apply the enemy’s retaliation before capping the combined health change. Potions are unavailable at full health or when the predicted turn would provide no net healing. Fleeing ends the encounter without rewards. Defeat returns the player to the village at full health, without losing previous loot. Free Return & rest is available; the inn offers healing for 3 gold while preserving the player's location.
 
 Three tactical enemies have predictable cycles:
 
@@ -32,7 +32,7 @@ Five connected 9-by-6 maps, ten character levels, fifteen quests and twenty enem
 | Region | Access and objectives |
 | --- | --- |
 | Oakwood Village | Starting safe haven; meet Elder Mira, Merchant Bram and the inn. |
-| Whispering Forest | Enter at the village gate, defeat the goblin, collect moss gel, deliver it to Bram and claim Forest supplies from Mira. Optional Wolf watch and A sturdy shell. |
+| Whispering Forest | Enter at the village gate safely, explicitly encounter and defeat the goblin, collect moss gel, deliver it to Bram and claim Forest supplies from Mira. Optional Wolf watch and A sturdy shell. |
 | Goblin Cave | Level 3 + claimed Forest supplies + accepted The cave champion; enter from forest (8, 5). Defeat the one-time chieftain, claim the quest, and explore deeper cave quests from level 4. |
 | Ironpeak Pass | Level 8 + claimed The cave champion; enter from cave (6, 5). Complete Highland patrol and Forged in the peaks; acquire stronger equipment and reach level 10. |
 | Dark Citadel | Level 10 + both mountain quests claimed + accepted The citadel regent; enter from Ironpeak (6, 5). Defeat the regent and claim the final reward. Repeatable enemies remain available. |

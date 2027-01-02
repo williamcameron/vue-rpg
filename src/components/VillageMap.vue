@@ -29,7 +29,7 @@
           </select>
         </label>
         <div v-if="destination" class="travel-actions">
-          <button v-if="!walking" @click="$emit('walk')">Walk {{ route.length }} {{ route.length === 1 ? 'step' : 'steps' }}</button>
+          <button v-if="!walking" ref="walkButton" @click="$emit('walk')">Walk {{ route.length }} {{ route.length === 1 ? 'step' : 'steps' }}</button>
           <button class="cancel" @click="$emit('cancel')">{{ walking ? 'Stop walking' : 'Cancel route' }}</button>
         </div>
       </div>
@@ -66,7 +66,7 @@
 </template>
 
 <script>
-import { regionRows, villageTiles, regionDisplayPosition, villageNpcs, villageInn, regionNames, onwardGate } from '../villageMap.js'
+import { regionRows, villageTiles, regionDisplayPosition, villageNpcs, villageInn, villageDestinationAt, regionNames, onwardGate } from '../villageMap.js'
 import { enemyById, regionEncounters, enemyAt } from '../enemies.js'
 import PixelSprite from './PixelSprite.vue'
 
@@ -77,6 +77,7 @@ export default {
   props: { heroSprite: { type: String, default: 'player' }, clue: { type: Object, default: null }, disabled: Boolean, walking: Boolean, animate: Boolean, route: { type: Array, default: () => [] }, destination: { type: Object, default: null }, objective: { type: Object, default: null }, caveUnlocked: Boolean, ironpeakUnlocked: Boolean, citadelUnlocked: Boolean, bossDefeated: Boolean, finalBossDefeated: Boolean, position: { type: Object, required: true }, location: { type: String, required: true }, enemy: { type: Object, default: null } },
   data() { return { tiles: villageTiles, regionNames, villageInn, terrainSprites: { t: 'tree', c: 'cottage', i: 'inn', w: 'well', s: 'workshop', r: 'rock' } } },
   methods: {
+    focusWalk() { this.$refs.walkButton?.focus() },
     selectTile(x, y) {
       if (!this.disabled && !this.walking) this.$emit('select-tile', { region: this.location, x, y, name: this.tileTitle(this.rows[y][x], x, y) })
     },
@@ -102,14 +103,14 @@ export default {
       const enemy = this.enemyAt(x, y)
       if (this.isOnwardGate(x, y)) return this.nextGate.name + ' entrance · ' + (this.nextGate.locked ? 'Locked' : 'Unlocked')
       if (x === 0 && y === 0) return enemy ? 'Region gate · ' + enemy.name : 'Region gate'
-      return enemy?.name ?? this.npcAt(x, y)?.name ?? this.tiles[tile].label
+      return enemy?.name ?? (this.location === 'Village' ? villageDestinationAt(x, y)?.name : undefined) ?? this.tiles[tile].label
     }
   },
   computed: {
     rows() { return regionRows[this.location] },
     destinations() {
       return this.rows.flatMap((row, y) => [...row].flatMap((tile, x) =>
-        this.tiles[tile].walkable || this.npcAt(x, y)
+        this.tiles[tile].walkable || (this.location === 'Village' && villageDestinationAt(x, y))
           ? [{ key: x + ',' + y, label: this.tileTitle(tile, x, y) + ' (' + x + ', ' + y + ')' }]
           : []))
     },

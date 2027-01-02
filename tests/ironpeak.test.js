@@ -178,6 +178,8 @@ test('prepared level-eight character can walk the region, acquire equipment, com
   moveTo(6, 4)
   assert.ok(session.questAction('accept', ore))
   moveTo(0, 0)
+  assert.equal(session.act('enterForest'), 'Entered Whispering Forest.')
+  assert.equal(game().enemy, 0)
   fight({ x: 0, y: 0, enemyId: 'goblin' })
   moveTo(caveEntrance.x, caveEntrance.y)
   assert.equal(session.act('enterCave'), 'Entered Goblin Cave.')

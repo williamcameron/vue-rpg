@@ -28,6 +28,7 @@ test('equipment affects attacks, defending and potion retaliation; changes are b
   rules.equip(game, 'weapon', 'iron-sword')
   rules.equip(game, 'armour', 'leather-armour')
   rules.equip(game, 'shield', 'iron-shield')
+  rules.enterForest(game)
   rules.explore(game)
   assert.equal(rules.equip(game, 'weapon', null), false)
   rules.attack(game)

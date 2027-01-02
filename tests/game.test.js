@@ -6,6 +6,7 @@ import { enemyTypes, enemyById, forestEncounters, forestEnemyAt } from '../src/e
 import { regionTileAt } from '../src/villageMap.js'
 test('combat rewards once, recovery and defeat', () => {
   const s = rules.fresh()
+  rules.enterForest(s)
   rules.explore(s)
   rules.attack(s); rules.attack(s); rules.attack(s); rules.attack(s)
   assert.equal(s.hp, 16); assert.equal(s.gold, 3); assert.equal(s.xp, 5)
@@ -16,7 +17,7 @@ test('combat rewards once, recovery and defeat', () => {
   rules.attack(s); assert.equal(s.gold, 3); assert.equal(s.xp, 5)
 })
 test('save round trip and invalid save fallback', () => {
-  const s = rules.fresh(); rules.explore(s)
+  const s = rules.fresh(); rules.enterForest(s); rules.explore(s)
   assert.equal(rules.load(JSON.stringify(s)).enemy, 9)
   for (const raw of ['broken', 'null', '{"version":2}', JSON.stringify({...s, hp: -1})]) assert.equal(rules.load(raw).hp, 20)
 })
@@ -29,6 +30,8 @@ test('adventure log describes real combat outcomes and ignores blocked actions',
     return describeAction(action, before, s)
   }
   assert.equal(act('attack'), null)
+  assert.equal(act('explore'), null)
+  assert.equal(act('enterForest'), 'Entered Whispering Forest.')
   assert.equal(act('explore'), 'A goblin appeared in Whispering Forest.')
   assert.equal(act('explore'), null)
   assert.equal(act('attack'), 'You dealt 3 damage and took 2 damage.')
@@ -37,6 +40,7 @@ test('adventure log describes real combat outcomes and ignores blocked actions',
   assert.equal(act('attack'), null)
   assert.equal(act('rest'), 'Rested in Oakwood Village. Health restored.')
   s.hp = 1
+  act('enterForest')
   act('explore')
   assert.equal(act('attack'), 'You were defeated and recovered in Oakwood Village. Health restored; no encounter rewards.')
   assert.equal(act('attack'), null)
@@ -72,14 +76,24 @@ test('initial character fields and explicit version 1 migration', () => {
 test('region gates validate transitions, preserve combat behavior and reset position', () => {
   const s = rules.fresh()
   rules.move(s, 'right')
+  assert.equal(rules.canEnterForest(s), false)
+  rules.enterForest(s)
   assert.equal(rules.canExplore(s), false)
   rules.explore(s)
   assert.equal(s.location, 'Village')
   assert.equal(s.enemy, 0)
   rules.move(s, 'left')
+  const initial = structuredClone(s)
+  assert.equal(rules.canEnterForest(s), true)
+  assert.equal(rules.canExplore(s), false)
   rules.explore(s)
-  assert.equal(s.location, 'Forest')
-  assert.deepEqual(s.position, { x: 0, y: 0 })
+  assert.deepEqual(s, initial, 'explore never crosses the village gate')
+  rules.enterForest(s)
+  assert.deepEqual(s, { ...initial, location: 'Forest' })
+  assert.equal(rules.canEnterForest(s), false)
+  assert.equal(rules.canExplore(s), true)
+  assert.deepEqual(rules.decode(JSON.stringify(s)).game, s, 'safe gate arrival reloads')
+  rules.explore(s)
   assert.equal(s.enemy, 9)
   rules.leave(s)
   assert.equal(s.location, 'Forest')
@@ -100,7 +114,14 @@ test('region gates validate transitions, preserve combat behavior and reset posi
   assert.deepEqual(s.position, { x: 0, y: 0 })
   assert.equal(s.hp, hp)
   assert.equal(s.gold, 6)
-  rules.explore(s)
+  const earned = structuredClone(s)
+  for (let i = 0; i < 3; i++) {
+    rules.enterForest(s)
+    assert.deepEqual(s, { ...earned, location: 'Forest' }, 'no forced encounter or loot on re-entry')
+    rules.leave(s)
+    assert.deepEqual(s, earned)
+  }
+  rules.enterForest(s)
   s.hp = 0
   rules.leave(s)
   assert.equal(s.location, 'Forest')
@@ -122,6 +143,7 @@ test('combat rewards remain within the safe integer save boundary', () => {
   const game = rules.fresh()
   game.gold = Number.MAX_SAFE_INTEGER - 1
   game.xp = Number.MAX_SAFE_INTEGER
+  rules.enterForest(game)
   rules.explore(game)
   rules.attack(game); rules.attack(game); rules.attack(game)
   assert.equal(game.gold, Number.MAX_SAFE_INTEGER)
@@ -139,6 +161,7 @@ test('village movement respects terrain, boundaries and encounter state', () => 
   assert.equal(rules.move(s, 'down'), true)
   assert.deepEqual(s.position, { x: 1, y: 1 })
   rules.rest(s)
+  rules.enterForest(s)
   rules.explore(s)
   assert.equal(rules.move(s, 'right'), false)
   rules.rest(s)
@@ -191,6 +214,7 @@ test('five forest encounter sites are unique and walkable, and only start a batt
 
 test('old enemy health migrates to goblin identity; invalid enemy IDs and health are rejected', () => {
   const game = rules.fresh()
+  rules.enterForest(game)
   rules.explore(game)
   rules.attack(game)
   const {enemyId, ...legacy} = game
@@ -242,6 +266,7 @@ test('fleeing clears the enemy and leaves the player at the encounter tile', () 
 
 test('a potion restores eight health before the enemy counterattacks', () => {
   const s = { ...rules.fresh(), hp: 4 }
+  rules.enterForest(s)
   rules.explore(s)
   rules.potion(s)
   assert.equal(s.hp, 10)
@@ -305,6 +330,7 @@ test('level thresholds, stats and carryover are consistent at boundaries', () =>
   assert.equal(maxHp(3), 24)
   assert.equal(attackDamage(3), 5)
   const s = { ...rules.fresh(), hp: 12, xp: 18 }
+  rules.enterForest(s)
   rules.explore(s)
   rules.attack(s); rules.attack(s)
   const before = structuredClone(s)
@@ -335,6 +361,7 @@ test('old saves can gain multiple earned levels without losing XP or repeatedly 
   const capped = rules.load(JSON.stringify({ ...old, xp: Number.MAX_SAFE_INTEGER }))
   assert.deepEqual([capped.level, capped.hp, capped.xp], [campaignLevelCap, 33, Number.MAX_SAFE_INTEGER])
   rules.rest(capped)
+  rules.enterForest(capped)
   rules.explore(capped)
   rules.attack(capped)
   assert.equal(capped.level, campaignLevelCap)

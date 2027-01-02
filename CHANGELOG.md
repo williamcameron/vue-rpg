@@ -2,6 +2,8 @@
 
 ## 2027-01-02
 
+- Enter Whispering Forest without forced battles; make the inn a named adjacent route destination, offer a one-tap objective route preview, improve touch movement with a directional pad, and let players track quests directly from the journal. Suggest regional side quests or accessible training encounters at level gates, and show precise combat outcomes on their corresponding action buttons ([#189](https://github.com/williamcameron/vue-rpg/issues/189), [#190](https://github.com/williamcameron/vue-rpg/issues/190), [#191](https://github.com/williamcameron/vue-rpg/issues/191), [#192](https://github.com/williamcameron/vue-rpg/issues/192), [#194](https://github.com/williamcameron/vue-rpg/issues/194), [#195](https://github.com/williamcameron/vue-rpg/issues/195), [#205](https://github.com/williamcameron/vue-rpg/issues/205)).
+
 - Harden save imports (canonical region, walkable position and matching enemy site), reject coerced action IDs, and pause stale walking callbacks while a save warning persists. Add independent combat, mastery, reward/quest/economy, storage-fault, route and Vue rendering regressions ([#187](https://github.com/williamcameron/vue-rpg/issues/187)).
 
 - Fix healing potions that were wasted near maximum health in combat: calculate net healing before the HP cap, show the actual gain and block no-benefit uses without spending supplies or turns ([#185](https://github.com/williamcameron/vue-rpg/issues/185)).
