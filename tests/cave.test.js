@@ -151,6 +151,7 @@ test('old saves default statistics safely, counts progress and rejects invalid n
   assert.equal(rules.move(game, 'right'), true)
   assert.equal(game.statistics.steps, 1)
   assert.equal(rules.move(game, 'left'), true)
+  rules.enterForest(game)
   rules.explore(game)
   while (game.enemy) rules.attack(game)
   assert.equal(game.statistics.victories, 1)
@@ -237,6 +238,8 @@ for (const style of [null, 'vanguard', 'warden', 'wayfarer']) test('full adventu
   const visitMerchant = () => moveTo(6, 4)
   const enterForest = () => {
     moveTo(0, 0)
+    assert.equal(session.act('enterForest'), 'Entered Whispering Forest.')
+    assert.equal(game().enemy, 0)
     battle('goblin')
   }
   const forestFight = (x, y, id) => {

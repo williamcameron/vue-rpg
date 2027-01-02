@@ -222,6 +222,7 @@ test('allowed, invalid and non-active expedition actions do not request forfeitu
   session.expeditionAction('abandon')
   session.act('rest', unexpected)
   session.expeditionAction('start', 'hunt')
+  session.act('enterForest', unexpected)
   session.act('explore', unexpected)
   session.act('defend', unexpected)
   assert.match(session.act('potion', unexpected), /used a healing potion/)

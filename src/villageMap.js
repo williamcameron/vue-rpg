@@ -109,12 +109,16 @@ export function villageDisplayPosition(position) {
 }
 
 // The inn is the 'i' building on the village map.
-export const villageInn = { x: 5, y: 1 }
+export const villageInn = { x: 5, y: 1, name: 'Oakwood Inn' }
 
 export const villageNpcs = [
   { id: 'elder', name: 'Elder Mira', x: 2, y: 1, dialogue: 'Welcome to Oakwood! The forest beyond our village is restless. Prepare carefully, and return here if you need to recover.' },
   { id: 'merchant', name: 'Merchant Bram', x: 7, y: 4, dialogue: 'Adventurers always need supplies. Buy gear and potions here, or sell unwanted loot for gold.' }
 ]
+
+export function villageDestinationAt(x, y) {
+  return [...villageNpcs, villageInn].find(site => site.x === x && site.y === y)
+}
 
 export function canTalkToNpc(game, npc) {
   if (!npc || game.location !== 'Village' || !game.hp || game.enemy) return false

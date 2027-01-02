@@ -55,6 +55,7 @@ test('shared game state reacts to changes and preserves old saves', async () => 
 test('game remains playable if storage is unavailable', () => {
   const session = createGameState(() => { throw new Error('blocked') })
   assert.match(session.state.saveStatus, /unavailable/)
+  session.act('enterForest')
   session.act('explore')
   assert.equal(session.state.game.enemy, 9)
   assert.match(session.state.saveStatus, /Unable to save/)
@@ -98,6 +99,7 @@ test('combat turns persist potion use and ignore blocked actions', () => {
   const session = createGameState(() => storage)
   assert.equal(session.act('potion'), null)
   assert.equal(writes, 0)
+  session.act('enterForest')
   session.act('explore')
   const encounterWrites = writes
   assert.equal(session.act('potion'), null)

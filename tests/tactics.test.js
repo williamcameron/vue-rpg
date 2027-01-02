@@ -42,7 +42,7 @@ test('beetle guards then recovers; goblin guard uses four phases; early goblin r
   rules.defend(guard); assert.equal(intentFor(guard), 'recover')
   rules.defend(guard); assert.equal(intentFor(guard), 'strike')
   const original = rules.fresh()
-  rules.explore(original); rules.attack(original)
+  rules.enterForest(original); rules.explore(original); rules.attack(original)
   assert.equal(original.hp, 18)
   assert.equal(intentFor(original), null)
   assert.equal(Object.hasOwn(original, 'tactics'), false)

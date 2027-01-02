@@ -1,6 +1,8 @@
-import { regionTileAt, regionDisplayPosition, movementOffsets, regionNames, villageNpcs, caveEntrance, ironpeakEntrance, citadelEntrance, onwardGate } from './villageMap.js'
+import { regionTileAt, regionDisplayPosition, movementOffsets, regionNames, villageNpcs, villageDestinationAt, villageInn, caveEntrance, ironpeakEntrance, citadelEntrance, onwardGate } from './villageMap.js'
 import { regionEncounters, enemyById } from './enemies.js'
-import { questDefinitions, questStatus, caveUnlocked, ironpeakUnlocked, citadelUnlocked, caveUnlockHint, ironpeakUnlockHint, citadelUnlockHint, bossDefeated, finalBossDefeated } from './quests.js'
+import { questDefinitions, questStatus, caveUnlocked, ironpeakUnlocked, citadelUnlocked, caveUnlockHint, ironpeakUnlockHint, citadelUnlockHint, bossDefeated, finalBossDefeated, regionEntryLevels } from './quests.js'
+
+import { xpThreshold } from './game.js'
 
 const regions = Object.keys(regionNames)
 const exits = [{ x: 0, y: 0 }, caveEntrance, ironpeakEntrance, citadelEntrance]
@@ -35,7 +37,12 @@ export function questGuidance(game, tracked = '') {
   const quest = questDefinitions[id]
   const status = questStatus(game, id)
   let text, target, progress = ''
-  if (status === 'Locked') return { id, title: quest.title, text: quest.unlockHint, progress, marker: null }
+  if (status === 'Locked') {
+    const requiredLevel = { 'cave-champion': regionEntryLevels.Cave, 'highland-patrol': regionEntryLevels.Ironpeak,
+      'ironpeak-ore': regionEntryLevels.Ironpeak, 'citadel-regent': regionEntryLevels.Citadel }[id]
+    if (requiredLevel && game.level < requiredLevel) return trainingGuidance(game, id, requiredLevel)
+    return { id, title: quest.title, text: quest.unlockHint, progress, marker: null }
+  }
   if (status === 'Available' || status === 'Complete') {
     target = npcTarget(quest.giver)
     text = (status === 'Available' ? 'Accept quest near ' : 'Claim reward near ') + target.name
@@ -53,7 +60,11 @@ export function questGuidance(game, tracked = '') {
     } else if (objective.type === 'kill') target = enemyTarget(game, enemy => enemy.id === objective.target)
     else target = enemyTarget(game, enemy => !!enemy.rewards.loot[objective.target])
   }
-  if (!target) return { id, title: quest.title, text: text + ' — no available target; check your journal.', progress, marker: null }
+  return guideToTarget(game, { id, title: quest.title, text, progress }, target)
+}
+
+function guideToTarget(game, guide, target) {
+  if (!target) return { ...guide, text: guide.text + ' — no available target; check your journal.', marker: null }
   const from = regions.indexOf(game.location), to = regions.indexOf(target.region)
   const access = worldRegions(game)
   let marker = target, travel = '', gateLocked = false
@@ -64,15 +75,41 @@ export function questGuidance(game, tracked = '') {
     gateLocked = !access[next].unlocked
     if (gateLocked) travel += ' (locked: ' + access[next].hint + ')'
   }
-  return { id, title: quest.title, text, progress, target: target.name + ' · ' + regionNames[target.region], travel, marker, gateLocked }
+  return { ...guide, target: target.name + ' · ' + regionNames[target.region], travel, marker, gateLocked }
 }
 
-// Read-only shortest legal walk. NPC buildings are approached from an adjacent tile.
+// When a main quest is level-gated, offer regional side quests before repeatable battles.
+function trainingGuidance(game, mainId, requiredLevel) {
+  const missingXp = Math.max(0, xpThreshold(requiredLevel) - game.xp)
+  const prefix = 'Reach level ' + requiredLevel + ' · ' + missingXp + ' XP remaining. '
+  const unlocked = worldRegions(game).filter(region => region.unlocked && region.id !== 'Village').map(region => region.id)
+  const frontier = unlocked.at(-1)
+  const local = game.location === 'Village' ? frontier : game.location
+  const eligible = Object.keys(questDefinitions).filter(id => !mainQuests.includes(id) && !['Locked', 'Claimed'].includes(questStatus(game, id)))
+  const inRegion = (id, region) => regionEncounters[region]?.some(site => {
+    const enemy = enemyById(site.enemyId)
+    return questDefinitions[id].objectives.some(objective => objective.type === 'kill' ? objective.target === enemy.id : !!enemy.rewards.loot[objective.target])
+  })
+  const sideId = eligible.find(id => inRegion(id, local)) ?? eligible.find(id => inRegion(id, frontier)) ?? eligible[0]
+  if (sideId) {
+    const side = questGuidance(game, sideId)
+    return { ...side, text: prefix + side.text }
+  }
+  const site = (regionEncounters[frontier] ?? []).filter(site => {
+    const enemy = enemyById(site.enemyId)
+    return !enemy.rageDamage && (enemy.recommendedLevel ?? 1) <= game.level
+  }).sort((a, b) => enemyById(b.enemyId).rewards.xp - enemyById(a.enemyId).rewards.xp)[0]
+  const name = enemyById(site?.enemyId)?.name
+  return guideToTarget(game, { id: mainId, title: 'Prepare for ' + questDefinitions[mainId].title, text: prefix + (name ? 'Train against ' + name : 'Explore an unlocked region'), progress: '' },
+    site && { region: frontier, x: site.x, y: site.y, name })
+}
+
+// Read-only shortest legal walk. NPCs and the inn are approached from an adjacent tile.
 export function pathToTile(game, marker) {
   if (!marker || marker.region !== game.location || !game.hp || game.enemy) return null
-  const npc = game.location === 'Village' && villageNpcs.find(npc => npc.x === marker.x && npc.y === marker.y)
-  if (!npc && !regionTileAt(game.location, marker.x, marker.y)?.walkable) return null
-  const reached = ({ x, y }) => Math.abs(x - marker.x) + Math.abs(y - marker.y) === (npc ? 1 : 0)
+  const site = game.location === 'Village' && villageDestinationAt(marker.x, marker.y)
+  if (!site && !regionTileAt(game.location, marker.x, marker.y)?.walkable) return null
+  const reached = ({ x, y }) => Math.abs(x - marker.x) + Math.abs(y - marker.y) === (site ? 1 : 0)
   const start = regionDisplayPosition(game.location, game.position)
   const queue = [{ ...start, path: [] }]
   const visited = new Set([start.x + ',' + start.y])
@@ -99,6 +136,7 @@ export function objectiveRoute(game, guidance) {
   const path = pathToTile(game, marker)
   if (!path) return null
   if (path.length) return { direction: path[0].direction, text: 'Move ' + path[0].direction + ' · ' + path.length + (path.length === 1 ? ' step' : ' steps') + ' to objective' }
-  const npc = game.location === 'Village' && villageNpcs.find(npc => npc.x === marker.x && npc.y === marker.y)
-  return { direction: null, text: npc ? 'Talk to ' + npc.name : guidance.gateLocked ? 'Gate locked — meet the requirements first.' : 'At the objective — use an available action.' }
+  if (game.location === 'Village' && marker.x === 0 && marker.y === 0) return { direction: null, text: 'Enter Whispering Forest through the gate.' }
+  const site = game.location === 'Village' && villageDestinationAt(marker.x, marker.y)
+  return { direction: null, text: site === villageInn ? 'At the inn — heal if needed.' : site ? 'Talk to ' + site.name : guidance.gateLocked ? 'Gate locked — meet the requirements first.' : 'At the objective — use an available action.' }
 }

@@ -1,5 +1,5 @@
 import { movementOffsets, regionTileAt, regionDisplayPosition, atRegionGate, canTalkToNpc, villageInn, regionRows, atCaveEntrance, caveEntrance, atIronpeakEntrance, ironpeakEntrance, atCitadelEntrance, citadelEntrance } from './villageMap.js'
-import { enemyById, forestEnemyAt, enemyAt, regionEncounters, enraged, guarded } from './enemies.js'
+import { enemyById, enemyAt, regionEncounters, enraged, guarded } from './enemies.js'
 import { itemDefinitions, addItem, removeItem, equipmentSlots, validEquipmentChoice } from './items.js'
 import { decodeQuests, recordVictory, caveUnlocked, bossDefeated, ironpeakUnlocked, questRequirementsMet, citadelUnlocked, finalBossDefeated } from './quests.js'
 
@@ -184,7 +184,7 @@ export default {
       const room = currentRuinRoom(s)
       return run?.status === 'active' && !run.cleared && room?.enemy ? enemyById(room.enemy) : undefined
     }
-    if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
+    if (s.location === 'Village') return undefined
     if ((s.location === 'Cave' && !caveUnlocked(s)) || (s.location === 'Ironpeak' && !ironpeakUnlocked(s)) || (s.location === 'Citadel' && !citadelUnlocked(s))) return undefined
     const { x, y } = s.position
     const enemy = enemyAt(s.location, x, y)
@@ -197,11 +197,18 @@ export default {
   explore(s) {
     if (!this.canExplore(s)) return
     const enemy = this.encounterAt(s)
-    s.position = s.location === 'Village' ? { x: 0, y: 0 } : regionDisplayPosition(s.location, s.position)
-    if (s.location === 'Village') s.location = 'Forest'
+    s.position = regionDisplayPosition(s.location, s.position)
     s.enemyId = enemy.id
     s.enemy = enemy.maxHp
     delete s.tactics
+  },
+  canEnterForest(s) {
+    return s.hp > 0 && !s.enemy && s.location === 'Village' && atRegionGate(s.location, s.position)
+  },
+  enterForest(s) {
+    if (!this.canEnterForest(s)) return
+    s.location = 'Forest'
+    s.position = { x: 0, y: 0 }
   },
   canEnterCave(s) {
     return s.hp > 0 && !s.enemy && atCaveEntrance(s) && caveUnlocked(s)

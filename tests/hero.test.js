@@ -69,6 +69,7 @@ test('style changes are optional, village-only after level 3, persisted and cann
   assert.equal(session.specialise(null), true)
   assert.equal(create().state.game.style, undefined)
   assert.equal(session.specialise('wayfarer'), true)
+  session.act('enterForest')
   session.act('explore')
   const active = session.exportSave()
   assert.equal(session.specialise('warden'), false)

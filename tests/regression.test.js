@@ -5,7 +5,7 @@ import { createGameState } from '../src/gameState.js'
 import { addItem, removeItem } from '../src/items.js'
 import { craft, craftIssue, craftWarnings } from '../src/crafting.js'
 import { questGuidance, travelRoute } from '../src/guidance.js'
-import { atRegionGate, regionTileAt, regionRows, regionNames, villageNpcs, onwardGate } from '../src/villageMap.js'
+import { atRegionGate, regionTileAt, regionRows, regionNames, villageNpcs, villageInn, onwardGate } from '../src/villageMap.js'
 import { regionEncounters, enemyTypes } from '../src/enemies.js'
 import { startExpedition } from '../src/expeditions.js'
 import { questStatus } from '../src/quests.js'
@@ -378,7 +378,8 @@ test('selling or crafting needed materials redirects the guide; reacquisition, d
     assert.equal(writes.length, count)
     assert.match(questGuidance(player.state.game).text, /Recover the required materials/)
     assert.ok(player.act('rest'))
-    fightToVictory(player, session) // enter forest at goblin
+    assert.equal(player.act('enterForest'), 'Entered Whispering Forest.')
+    fightToVictory(player, session) // explicit encounter at entrance
     const guide = questGuidance(player.state.game)
     assert.equal(guide.marker.region, 'Forest')
     assert.match(guide.target, /Moss slime/)
@@ -440,7 +441,7 @@ test('quest reward cap and exact/insufficient craft cost preserve unrelated inve
 test('value-bearing manual actions survive backup/primary/recovery write faults in memory and retry once', () => {
   const potion = { ...rules.fresh(), hp: 19 }
   const victory = rules.fresh()
-  rules.explore(victory); victory.enemy = 1
+  rules.enterForest(victory); rules.explore(victory); victory.enemy = 1
   const claim = { ...rules.fresh(), position: { x: 2, y: 2 }, quests: { 'forest-supplies': { progress: [1, 1, 1], claimed: false } } }
   const merchant = { ...rules.fresh(), gold: 4, position: { x: 6, y: 4 } }
   const cases = [
@@ -491,7 +492,7 @@ test('routes across all five regions follow real legal steps without implicit en
   for (const [region, rows] of Object.entries(regionRows)) {
     const points = rows.flatMap((row, y) => [...row].flatMap((_, x) => regionTileAt(region, x, y)?.walkable ? [{ x, y }] : []))
     const starts = [points[0], points.at(-1)]
-    const targets = region === 'Village' ? [...points, ...villageNpcs] : points
+    const targets = region === 'Village' ? [...points, ...villageNpcs, villageInn] : points
     for (const position of starts) for (const target of targets) {
       const g = { ...completed(), location: region, position: { ...position } }
       const before = structuredClone(g)
@@ -506,7 +507,7 @@ test('routes across all five regions follow real legal steps without implicit en
         assert.equal(g.location, region)
       }
       const distance = Math.abs(g.position.x - target.x) + Math.abs(g.position.y - target.y)
-      assert.equal(distance, target.id ? 1 : 0)
+      assert.equal(distance, target.id || target === villageInn ? 1 : 0)
     }
     assert.equal(travelRoute({ ...completed(), location: region }, { region, x: -1, y: 0 }), null)
   }

@@ -5,16 +5,17 @@ export const caveQuestId = 'cave-champion'
 export const caveUnlockHint = 'Reach level 3 and claim Forest supplies, then accept The cave champion from Elder Mira.'
 
 export const ironpeakUnlockHint = 'Reach level 8 and claim The cave champion from Elder Mira to unlock Ironpeak Pass.'
-export const caveReady = game => game.level >= 3 && game.quests['forest-supplies']?.claimed === true
+export const regionEntryLevels = { Cave: 3, Ironpeak: 8, Citadel: 10 }
+export const caveReady = game => game.level >= regionEntryLevels.Cave && game.quests['forest-supplies']?.claimed === true
 export const caveUnlocked = game => caveReady(game) && !!game.quests[caveQuestId]
 export const bossDefeated = game => game.quests[caveQuestId]?.progress[0] === 1
-export const ironpeakUnlocked = game => game.level >= 8 && caveReady(game) && game.quests[caveQuestId]?.claimed === true
+export const ironpeakUnlocked = game => game.level >= regionEntryLevels.Ironpeak && caveReady(game) && game.quests[caveQuestId]?.claimed === true
 
 export const finalQuestId = 'citadel-regent'
 const cavernHint = 'Reach level 4 and claim The cave champion to explore deeper cave quests.'
 const cavernReady = game => game.level >= 4 && game.quests[caveQuestId]?.claimed === true
 export const citadelUnlockHint = 'Reach level 10, claim Highland patrol and Forged in the peaks, then accept The citadel regent from Elder Mira.'
-const citadelReady = game => game.level >= 10 && ironpeakUnlocked(game) &&
+const citadelReady = game => game.level >= regionEntryLevels.Citadel && ironpeakUnlocked(game) &&
   game.quests['highland-patrol']?.claimed === true && game.quests['ironpeak-ore']?.claimed === true
 export const citadelUnlocked = game => citadelReady(game) && !!game.quests[finalQuestId]
 export const finalBossDefeated = game => game.quests[finalQuestId]?.progress[0] === 1
