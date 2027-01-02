@@ -2,6 +2,8 @@
 
 ## 2027-01-02
 
+- Harden save imports (canonical region, walkable position and matching enemy site), reject coerced action IDs, and pause stale walking callbacks while a save warning persists. Add independent combat, mastery, reward/quest/economy, storage-fault, route and Vue rendering regressions ([#187](https://github.com/williamcameron/vue-rpg/issues/187)).
+
 - Fix healing potions that were wasted near maximum health in combat: calculate net healing before the HP cap, show the actual gain and block no-benefit uses without spending supplies or turns ([#185](https://github.com/williamcameron/vue-rpg/issues/185)).
 
 - Add Echoing ruins, a seeded, repeatable post-campaign expedition with two layouts, safer and riskier routes, lore, guardian battles, persisted room progress and one-time rewards ([#173](https://github.com/williamcameron/vue-rpg/issues/173)).

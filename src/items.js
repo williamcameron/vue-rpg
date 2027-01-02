@@ -37,7 +37,7 @@ export const itemDefinitions = {
 const validQuantity = quantity => Number.isSafeInteger(quantity) && quantity > 0
 
 export function addItem(inventory, id, quantity = 1) {
-  if (!Object.hasOwn(itemDefinitions, id) || !validQuantity(quantity)) return false
+  if (typeof id !== 'string' || !Object.hasOwn(itemDefinitions, id) || !validQuantity(quantity)) return false
   const current = Object.hasOwn(inventory, id) ? inventory[id] : 0
   if (!Number.isSafeInteger(current) || current < 0 || quantity > Number.MAX_SAFE_INTEGER - current) return false
   inventory[id] = current + quantity
@@ -45,7 +45,7 @@ export function addItem(inventory, id, quantity = 1) {
 }
 
 export function removeItem(inventory, id, quantity = 1) {
-  if (!Object.hasOwn(itemDefinitions, id) || !validQuantity(quantity) || !Object.hasOwn(inventory, id)) return false
+  if (typeof id !== 'string' || !Object.hasOwn(itemDefinitions, id) || !validQuantity(quantity) || !Object.hasOwn(inventory, id)) return false
   const current = inventory[id]
   if (!Number.isSafeInteger(current) || current < quantity) return false
   inventory[id] = current - quantity

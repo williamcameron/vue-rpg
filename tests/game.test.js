@@ -50,7 +50,7 @@ test('initial character fields and explicit version 1 migration', () => {
   const another = rules.fresh()
   s.inventory['healing-potion'] = 0
   s.level = 2
-  s.position.x = 3
+  s.position.x = 1
   assert.equal(another.inventory['healing-potion'], 1)
   assert.equal(another.position.x, 0)
   assert.deepEqual(rules.load(JSON.stringify(s)), s)
@@ -146,8 +146,10 @@ test('village movement respects terrain, boundaries and encounter state', () => 
   assert.equal(rules.move(s, 'right'), false)
   s.hp = 20
   s.position = { x: 999, y: 999 }
+  assert.equal(rules.move(s, 'right'), false)
+  assert.deepEqual(s.position, { x: 999, y: 999 })
+  rules.rest(s)
   assert.equal(rules.move(s, 'right'), true)
-  assert.deepEqual(s.position, { x: 1, y: 0 })
 })
 
 test('five forest encounter sites are unique and walkable, and only start a battle at that site', () => {
@@ -200,7 +202,7 @@ test('old enemy health migrates to goblin identity; invalid enemy IDs and health
     {...game, enemyId: null}, {...game, enemyId: 'goblin', enemy: 10},
     {...game, enemy: 0}, {...game, location: 'Village'}
   ]) assert.equal(rules.decode(JSON.stringify(invalid)), null)
-  const beetle = {...game, enemyId: 'stone-beetle', enemy: 12}
+  const beetle = {...game, position: { x: 7, y: 5 }, enemyId: 'stone-beetle', enemy: 12}
   assert.deepEqual(rules.decode(JSON.stringify(beetle)).game, beetle)
   rules.rest(beetle)
   assert.equal(beetle.enemyId, null)

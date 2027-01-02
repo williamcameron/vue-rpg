@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import rules, { combatPreview } from '../src/game.js'
 import { createGameState } from '../src/gameState.js'
 import { intentFor } from '../src/tactics.js'
+import { regionEncounters } from '../src/enemies.js'
 
 const wolf = () => ({ ...rules.fresh(), location: 'Forest', position: { x: 5, y: 2 } })
 test('wolf wind-up rewards timed defence, and preview predicts both options', () => {
@@ -107,6 +108,8 @@ test('late enemy patterns forecast actual damage, defensive counters, recovery a
           'highland-patrol': { progress: [2, 1], claimed: true }, 'ironpeak-ore': { progress: [2, 2], claimed: true },
           'citadel-regent': { progress: [0], claimed: false }
         }, tactics: { phase, counter: false } }
+      const { x, y } = regionEncounters[game.location].find(site => site.enemyId === enemyId)
+      game.position = { x, y }
       assert.equal(intentFor(game), pattern[phase])
       assert.deepEqual(rules.decode(JSON.stringify(game)).game.tactics, game.tactics)
       const preview = combatPreview(game)

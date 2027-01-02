@@ -66,20 +66,28 @@ export default {
       if (!s || ![1, 2].includes(s.version) || !nonNegativeInteger(s.hp) ||
         !nonNegativeInteger(s.gold) || !nonNegativeInteger(s.xp) ||
         !Number.isInteger(s.enemy) || s.enemy < 0 ||
-        (!Object.hasOwn(regionRows, s.location) && s.location !== 'Ruin') || (s.location === 'Village' && s.enemy !== 0)) return null
+        (typeof s.location !== 'string' || (!Object.hasOwn(regionRows, s.location) && s.location !== 'Ruin')) || (s.location === 'Village' && s.enemy !== 0)) return null
       // Older version 1 and 2 saves only recorded the goblin's remaining health.
       const enemyId = Object.hasOwn(s, 'enemyId') ? s.enemyId : s.enemy ? 'goblin' : null
       const enemy = enemyById(enemyId)
       if (s.enemy ? !enemy || s.enemy > enemy.maxHp || (s.location !== 'Ruin' && !regionEncounters[s.location]?.some(site => site.enemyId === enemyId)) : enemyId !== null) return null
       const game = { ...this.fresh(), hp: s.hp, gold: s.gold, xp: s.xp, enemy: s.enemy, enemyId, location: s.location }
       const validLevel = Number.isSafeInteger(s.level) && s.level >= 1 && s.level <= (s.version === 1 ? campaignLevelCap : levelCap)
-      const validPosition = s.position && nonNegativeInteger(s.position.x) && nonNegativeInteger(s.position.y)
+      const validPosition = s.position && (s.location === 'Ruin'
+        ? s.position.x === 0 && s.position.y === 0
+        : regionTileAt(s.location, s.position.x, s.position.y)?.walkable)
       const validInventory = Object.keys(game.inventory).every(item => nonNegativeInteger(s.inventory?.[item]))
       // Version 1 fields were optional; version 2 requires them.
       if (s.version === 2 && (!validLevel || !validPosition || !validInventory)) return null
       if (validLevel) game.level = s.level
       if (game.hp > maxHp(game.level)) return null
       if (validPosition) game.position = { x: s.position.x, y: s.position.y }
+      if (s.enemy && s.location !== 'Ruin' && enemyAt(s.location, game.position.x, game.position.y)?.id !== enemyId) {
+        // Version 1 predates map positions; migrate an old encounter to its actual site.
+        if (s.version === 2) return null
+        const site = regionEncounters[s.location].find(site => site.enemyId === enemyId)
+        game.position = { x: site.x, y: site.y }
+      }
       for (const item of Object.keys(itemDefinitions)) {
         if (nonNegativeInteger(s.inventory?.[item])) game.inventory[item] = s.inventory[item]
         else if (s.version === 2 && Object.hasOwn(s.inventory, item)) return null
@@ -161,9 +169,9 @@ export default {
   },
   move(s, direction) {
     if (!s.hp || s.enemy) return false
-    if (!Object.hasOwn(movementOffsets, direction)) return false
+    if (typeof direction !== 'string' || !Object.hasOwn(movementOffsets, direction) || !regionTileAt(s.location, s.position.x, s.position.y)?.walkable) return false
     const [dx, dy] = movementOffsets[direction]
-    const start = regionDisplayPosition(s.location, s.position)
+    const start = s.position
     const x = start.x + dx, y = start.y + dy
     if (!regionTileAt(s.location, x, y)?.walkable) return false
     s.position = { x, y }
@@ -178,7 +186,7 @@ export default {
     }
     if (s.location === 'Village') return atRegionGate(s.location, s.position) ? forestEnemyAt(0, 0) : undefined
     if ((s.location === 'Cave' && !caveUnlocked(s)) || (s.location === 'Ironpeak' && !ironpeakUnlocked(s)) || (s.location === 'Citadel' && !citadelUnlocked(s))) return undefined
-    const { x, y } = regionDisplayPosition(s.location, s.position)
+    const { x, y } = s.position
     const enemy = enemyAt(s.location, x, y)
     if (enemy?.id === 'goblin-chieftain' && bossDefeated(s) || enemy?.id === 'citadel-regent' && finalBossDefeated(s)) return undefined
     return enemy
